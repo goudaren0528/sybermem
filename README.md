@@ -119,6 +119,7 @@ implements: [requirement-002]
 - 召回相关性反馈：OpenCode 在 `session.idle`、Codex 在 `SessionEnd`（best-effort）把召回注入过的记录与实际编辑文件（按 `related_files`）比对，写入有界 `.sybermem/.recall-outcomes.jsonl` / `.memory-usage.jsonl`，得出频率之外的 `low_relevance`（精准度）与 `low_measurability`（锚点不足）判定。详见 [Feature Map](docs/feature_map.md)
 - 注入可观测性：OpenCode 与 Codex 会把交付至宿主上下文边界的记忆元数据写入 `.sybermem/.memory-usage.jsonl`（含 lane totals、注入 record ids 与 `session_outcome` 汇总，不保存原始 prompt / 完整注入文本，写入失败 fail-open）；这不证明模型消费或采用，也不能仅凭最新日志认定是当前轮。详见 [Feature Map](docs/feature_map.md)
 - 项目内检索：`/sybermem-search` 与 `sybermem search`
+- 只看最相关的几条决策：`sybermem search "缓存" --type decision --limit 3`。加上 `--scope workspace` 可以跨项目检索，省略 `--limit` 会列出全部匹配项。
 - 下一步建议：`/using-sybermem` 与 `sybermem next-step`
 
 ### Digest 沉淀与反哺

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Added
+- `sybermem search --limit N` shows up to N ranked results in project and workspace searches.
+
+### Fixed
+- Project search now honors `--type` when selecting records to display.
+- Moved the Claude Code marketplace description into `metadata.description` so the manifest passes validation.
+
 ## 0.9.0 - 2026-09-30
 
 ### Added

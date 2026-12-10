@@ -4,11 +4,15 @@ import sys
 from argparse import Namespace
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "core"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from sybermem_cli.main import cmd_search
+from sybermem_cli.main import cmd_search, main
 from sybermem_core import workspace_search as workspace_search_module
+from sybermem_core.index import rebuild_index
+from sybermem_core.registry import register_project
 
 
 def write_project(root: Path) -> None:
@@ -24,6 +28,42 @@ def write_record(root: Path, subdir: str, filename: str, frontmatter: list[str],
     records = root / ".sybermem" / subdir
     records.mkdir(exist_ok=True)
     (records / filename).write_text("\n".join(["---", *frontmatter, "---", "", body]) + "\n", encoding="utf-8")
+
+
+@pytest.mark.parametrize("scope", ["project", "workspace"])
+def test_cli_search_filters_before_limiting_ranked_results(scope, tmp_path, monkeypatch, capsys) -> None:
+    write_project(tmp_path)
+    for kind, number, day in [("bug", "003", "03"), ("decision", "002", "02"), ("decision", "001", "01")]:
+        date = f"2026-08-{day}"
+        write_record(tmp_path, f"{kind}s", f"{date}-{number}-storage.md", [
+            f"type: {kind}", f"record_id: {kind}-{number}", f"date: {date}", "title: Storage policy",
+        ], "Storage policy details.")
+    monkeypatch.chdir(tmp_path)
+    if scope == "workspace":
+        monkeypatch.setattr(Path, "home", lambda: tmp_path / "home")
+        register_project("project-1", "demo", tmp_path)
+        rebuild_index()
+
+    argv = ["sybermem", "search", "storage", "--scope", scope, "--format", "json"]
+
+    def result_ids(*options):
+        monkeypatch.setattr(sys, "argv", [*argv, *options])
+        assert main() == 0
+        return [row["record_id"] for row in json.loads(capsys.readouterr().out)["results"]]
+
+    assert result_ids() == ["bug-003", "decision-002", "decision-001"]
+    assert result_ids("--type", "decision") == ["decision-002", "decision-001"]
+    assert result_ids("--type", "decision", "--limit", "1") == ["decision-002"]
+    assert result_ids("--type", "requirement", "--limit", "3") == []
+
+
+@pytest.mark.parametrize("value", ["0", "-1", "abc"])
+def test_cli_search_rejects_invalid_limit(value, monkeypatch, capsys) -> None:
+    monkeypatch.setattr(sys, "argv", ["sybermem", "search", "storage", "--limit", value])
+    with pytest.raises(SystemExit) as error:
+        main()
+    assert error.value.code == 2
+    assert "argument --limit:" in capsys.readouterr().err
 
 
 def test_cli_search_json_preserves_expansion_provenance(monkeypatch, capsys) -> None:

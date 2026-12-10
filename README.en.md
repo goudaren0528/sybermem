@@ -119,6 +119,7 @@ implements: [requirement-002]
 - recall relevance feedback: at `session.idle`, OpenCode matches injected records against edited files; Codex does the same best-effort at `SessionEnd`. Both write bounded `.sybermem/.recall-outcomes.jsonl` / `.memory-usage.jsonl` rows via `related_files`, yielding precision-based `low_relevance` and anchor-coverage-based `low_measurability` verdicts distinct from frequency. See the [Feature Map](docs/feature_map.md)
 - injection observability: OpenCode and Codex write metadata about memory delivered to host context to `.sybermem/.memory-usage.jsonl` (lane totals, injected record ids, `session_outcome` summaries; no raw prompts or full injected text; write failures stay fail-open). This does not prove model consumption or adoption, and the latest log alone cannot establish the current turn. See the [Feature Map](docs/feature_map.md)
 - project search: `/sybermem-search` and `sybermem search`
+- To see the three most relevant decisions about caching, run `sybermem search "cache" --type decision --limit 3`. Add `--scope workspace` to search across projects, or omit `--limit` to list all matches.
 - next-step guidance: `/using-sybermem` and `sybermem next-step`
 
 ### Digest Compression and Feedback

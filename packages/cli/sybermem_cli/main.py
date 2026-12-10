@@ -64,6 +64,16 @@ def cmd_index_build(args: argparse.Namespace) -> int:
     return 0
 
 
+def _positive_int(value: str) -> int:
+    try:
+        number = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("expected a positive integer") from exc
+    if number < 1:
+        raise argparse.ArgumentTypeError("expected a positive integer")
+    return number
+
+
 def cmd_search(args: argparse.Namespace) -> int:
     stale: list[dict] = []
     if args.scope == "workspace":
@@ -79,6 +89,12 @@ def cmd_search(args: argparse.Namespace) -> int:
         except ProjectRootNotFoundError as exc:
             print(str(exc), file=sys.stderr)
             return 1
+        if args.type:
+            results = [row for row in results if row.get("type") == args.type]
+
+    limit = getattr(args, "limit", None)
+    if limit is not None:
+        results = results[:limit]
 
     payload = {
         "query": args.query,
@@ -787,8 +803,9 @@ def main() -> int:
     search.add_argument("query")
     search.add_argument("--scope", choices=["project", "workspace"], default="project")
     search.add_argument("--project")
-    search.add_argument("--type")
+    search.add_argument("--type", help="Only return records of this type (for example, decision)")
     search.add_argument("--project-status")
+    search.add_argument("--limit", type=_positive_int, metavar="N", help="Show at most N results in relevance order")
     search.add_argument("--format", choices=["text", "json"], default="text")
     search.set_defaults(func=cmd_search)
 

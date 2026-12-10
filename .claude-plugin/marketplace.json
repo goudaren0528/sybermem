@@ -1,6 +1,6 @@
 {
   "name": "sybermem-dev",
-  "description": "Development marketplace for SyberMem",
+  "metadata": { "description": "Development marketplace for SyberMem" },
   "owner": { "name": "goudaren0528" },
   "plugins": [
     {
