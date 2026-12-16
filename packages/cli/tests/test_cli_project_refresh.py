@@ -1,14 +1,24 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 from pathlib import Path
 import sys
+
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "core"))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from sybermem_cli import main as main_module
+
+
+@pytest.fixture(autouse=True)
+def isolate_git_environment(monkeypatch):
+    for name in tuple(os.environ):
+        if name.upper().startswith("GIT_"):
+            monkeypatch.delenv(name)
 
 
 def test_cli_project_refresh_json_calls_core_and_emits_json_only(tmp_path: Path, monkeypatch, capsys) -> None:
@@ -205,7 +215,6 @@ def test_explicit_root_rejects_symlink_target(tmp_path, monkeypatch, capsys):
     try:
         alias.symlink_to(target, target_is_directory=True)
     except (OSError, NotImplementedError):
-        import pytest
         pytest.skip("directory symlinks unavailable")
     monkeypatch.setattr(main_module, "refresh_project", lambda root: (_ for _ in ()).throw(AssertionError("write")))
     monkeypatch.setattr(main_module, "resolve_project_root", lambda: (_ for _ in ()).throw(AssertionError("ancestor search")))
@@ -217,7 +226,7 @@ def test_explicit_root_rejects_symlink_target(tmp_path, monkeypatch, capsys):
 def test_explicit_root_rejects_git_environment_overrides(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(main_module, "refresh_project", lambda *a, **k: (_ for _ in ()).throw(AssertionError("write")))
     monkeypatch.setattr(main_module, "resolve_project_root", lambda: (_ for _ in ()).throw(AssertionError("search")))
-    for key in ("GIT_INDEX_FILE", "GIT_DIR", "GIT_WORK_TREE", "GIT_DISCOVERY_ACROSS_FILESYSTEM"):
+    for key in ("GIT_INDEX_FILE", "GIT_DIR", "GIT_WORK_TREE", "GIT_DISCOVERY_ACROSS_FILESYSTEM", "GIT_PAGER"):
         monkeypatch.setenv(key, "synthetic")
         monkeypatch.setattr(sys, "argv", ["sybermem", "project", "refresh", "--root", str(tmp_path)])
         assert main_module.main() == 1

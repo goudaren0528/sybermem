@@ -35,7 +35,7 @@ class ClaudeRuntimeDistribution(unittest.TestCase):
     def test_cli_invalid_private_source_does_not_leak_traceback_or_path(self):
         sentinel = "PRIVATE_DUMMY_SENTINEL"
         with tempfile.TemporaryDirectory() as folder:
-            base = Path(folder)
+            base = Path(folder).resolve()
             checkout = base / "private-dummy-checkout"
             scripts = checkout / "scripts"
             scripts.mkdir(parents=True)
@@ -56,7 +56,7 @@ class ClaudeRuntimeDistribution(unittest.TestCase):
     def test_deployment_verifies_final_bytes_without_running_hooks(self):
         deployer = load("claude-runtime-deploy.py")
         with tempfile.TemporaryDirectory() as folder:
-            home = Path(folder)
+            home = Path(folder).resolve()
             with unittest.mock.patch.object(deployer, "verify_deployment", wraps=deployer.verify_deployment) as checked:
                 deployer.deploy(ROOT, home)
                 checked.assert_called_once()
@@ -71,8 +71,8 @@ class ClaudeRuntimeDistribution(unittest.TestCase):
     def test_linked_runtime_rejected_as_batch_without_overwriting_outside(self):
         deployer = load("claude-runtime-deploy.py")
         with tempfile.TemporaryDirectory() as folder:
-            home = Path(folder) / "home"
-            outside = Path(folder) / "outside"
+            home = Path(folder).resolve() / "home"
+            outside = Path(folder).resolve() / "outside"
             (home / ".claude").mkdir(parents=True)
             outside.mkdir()
             sentinel = outside / "launch_hook.py"
@@ -92,10 +92,10 @@ class ClaudeRuntimeDistribution(unittest.TestCase):
     def test_linked_late_shim_rejects_before_any_runtime_write(self):
         deployer = load("claude-runtime-deploy.py")
         with tempfile.TemporaryDirectory() as folder:
-            home = Path(folder) / "home"
+            home = Path(folder).resolve() / "home"
             runtime = home / ".claude" / "sybermem"
             runtime.mkdir(parents=True)
-            outside = Path(folder) / "outside.py"
+            outside = Path(folder).resolve() / "outside.py"
             outside.write_bytes(b"USER FILE")
             try:
                 (runtime / "launch_recall_outcome_on_stop.py").symlink_to(outside)
@@ -111,7 +111,7 @@ class ClaudeRuntimeDistribution(unittest.TestCase):
         deployer = load("claude-runtime-deploy.py")
         remover = load("safe-managed-remove.py")
         with tempfile.TemporaryDirectory() as folder:
-            home = Path(folder)
+            home = Path(folder).resolve()
             deployer.deploy(ROOT, home)
             runtime = home / ".claude" / "sybermem"
             manifest = json.loads((runtime / "managed-install.json").read_text(encoding="utf-8"))
@@ -127,7 +127,7 @@ class ClaudeRuntimeDistribution(unittest.TestCase):
 
     def test_legacy_shims_fail_open_with_dummy_missing_target(self):
         with tempfile.TemporaryDirectory() as folder:
-            home = Path(folder)
+            home = Path(folder).resolve()
             git = home / "sample"; git.mkdir()
             subprocess.run(["git", "init", "-q", str(git)], check=True, capture_output=True)
             (git / ".sybermem" / "hooks").mkdir(parents=True)
@@ -145,7 +145,7 @@ class ClaudeRuntimeDistribution(unittest.TestCase):
     def test_installed_shims_execute_dummy(self):
         deployer = load("claude-runtime-deploy.py")
         with tempfile.TemporaryDirectory() as folder:
-            home = Path(folder)
+            home = Path(folder).resolve()
             scripts = home / ".claude" / "sybermem"
             deployer.deploy(ROOT, home)
             project = home / "project"
@@ -169,7 +169,7 @@ class ClaudeRuntimeDistribution(unittest.TestCase):
     def test_shims_forward_arguments_to_stub_without_runtime(self):
         deployer = load("claude-runtime-deploy.py")
         with tempfile.TemporaryDirectory() as folder:
-            home = Path(folder)
+            home = Path(folder).resolve()
             runtime = home / ".claude" / "sybermem"
             deployer.deploy(ROOT, home)
             stub = "import json,sys\ndef main():\n print(json.dumps(sys.argv[1:]))\n return 0\n"

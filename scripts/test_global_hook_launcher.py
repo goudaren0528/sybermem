@@ -18,7 +18,7 @@ class LauncherTests(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory(prefix="sybermem 中文 space ")
         self.addCleanup(self.temp.cleanup)
-        self.root = Path(self.temp.name) / "current tree"
+        self.root = Path(self.temp.name).resolve() / "current tree"
         self.root.mkdir()
         (self.root / ".git").mkdir()
         self.hooks = self.root / ".sybermem" / "hooks"

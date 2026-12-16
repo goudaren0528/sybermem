@@ -16,7 +16,7 @@ class OpenCodeInstallTests(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
         self.addCleanup(self.temporary.cleanup)
-        self.base = Path(self.temporary.name)
+        self.base = Path(self.temporary.name).resolve()
         self.root, self.home = self.base / "checkout", self.base / "home"
         source = self.root / "packages/opencode-plugin"
         (source / "dist-v2").mkdir(parents=True)
