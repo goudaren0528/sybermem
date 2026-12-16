@@ -214,6 +214,19 @@ def test_cli_context_returns_error_without_project_root(
     assert captured.err == "No SyberMem project root found.\n"
 
 
+def test_recall_markdown_silent_on_miss_and_never_echoes_prompt(monkeypatch, capsys):
+    query = "a unique test request that must not be echoed"
+    monkeypatch.setattr(context_module, "high_signal_recall_hints", lambda query, limit: ([], "no hits"))
+    assert run_cli(["context", "recall", "--query", query], monkeypatch) == 0
+    assert capsys.readouterr().out == ""
+    row = {"record_id": "decision-002", "title": "New policy", "score": 20.0, "match": "topic",
+           "key_conclusion": "Use a queue", "current_guidance": "Replaces decision-001"}
+    monkeypatch.setattr(context_module, "high_signal_recall_hints", lambda query, limit: ([row], ""))
+    assert run_cli(["context", "recall", "--query", query], monkeypatch) == 0
+    output = capsys.readouterr().out
+    assert query not in output and "Use a queue" in output and "Replaces decision-001" in output
+
+
 def test_cli_context_recall_markdown_uses_high_signal_hints_with_markers(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],

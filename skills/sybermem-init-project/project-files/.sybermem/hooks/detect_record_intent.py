@@ -81,7 +81,7 @@ def load_core_classifier():
     candidate_paths = [
         core_path,
         Path.home() / '.claude' / 'sybermem' / 'cli' / 'venv' / 'Lib' / 'site-packages',
-        Path.home() / '.claude' / 'sybermem' / 'cli' / 'venv' / 'lib' / 'python3.10' / 'site-packages',
+        Path.home() / '.claude' / 'sybermem' / 'cli' / 'venv' / 'lib' / f'python{sys.version_info.major}.{sys.version_info.minor}' / 'site-packages',
     ]
     for path in candidate_paths:
         if not path.is_dir():

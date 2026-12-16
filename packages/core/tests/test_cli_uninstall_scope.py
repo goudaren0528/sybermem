@@ -22,6 +22,8 @@ def _pythonpath() -> str:
 
 def _run_cli(args: list[str], cwd: Path, home: Path) -> subprocess.CompletedProcess[str]:
     env = {**os.environ, "PYTHONPATH": _pythonpath(), "USERPROFILE": str(home), "HOME": str(home)}
+    env["CODEX_HOME"] = str(home / ".codex")
+    env["SYBERMEM_HOME"] = str(home / ".sybermem")
     return subprocess.run(
         [sys.executable, "-m", "sybermem_cli.main", *args],
         cwd=cwd,
@@ -73,7 +75,10 @@ def test_top_level_project_scope_uninstall_deactivates_current_project(tmp_path:
     record.write_text("history\n", encoding="utf-8")
     settings = project / ".claude" / "settings.json"
     settings.parent.mkdir()
-    settings.write_text('{"env":{"SYBERMEM_RECORD_MODE":"auto","KEEP":"1"},"hooks":{"SessionStart":[1],"Other":[2]}}', encoding="utf-8")
+    settings.write_text(json.dumps({"env": {"SYBERMEM_RECORD_MODE": "auto", "KEEP": "1"}, "hooks": {
+        "SessionStart": [{"hooks": [{"type": "command", "command": "python .sybermem/hooks/session_start_context.py"}]}],
+        "Other": [2],
+    }}), encoding="utf-8")
 
     # When: the new top-level uninstall command is scoped to the current project
     result = _run_cli(["uninstall", "--scope", "project", "--format", "json"], cwd=nested, home=tmp_path / "home")

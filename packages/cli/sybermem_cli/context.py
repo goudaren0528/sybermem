@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 
 from sybermem_core.formats import dump_json
+from sybermem_core.norms import scoped_norms
 from sybermem_core.project import resolve_project_root
 from sybermem_core.resume import build_resume_checkpoint
 from sybermem_core.search import (
@@ -87,19 +89,18 @@ def _print_markdown_prompt(payload: dict) -> None:  # noqa: DICT_OK
         print(f"- [{item['record_id']}] {item['title']} ({item['type']}, score={item['score']})")
 
 
-def _print_markdown_recall(payload: dict) -> None:  # noqa: DICT_OK
-    print("## SyberMem Recall Hints")
-    print("Delivery: prompt-time automatic recall (high-signal gate)")
-    print(f"Query: {payload['query']}")
-    print("")
-    if not payload["results"]:
-        print(payload.get("abstention") or "No reliable SyberMem recall for this prompt.")
-        return
-    for item in payload["results"]:
+def _recall_markdown(results: list[dict]) -> str:
+    if not results:
+        return ""
+    lines = ["## SyberMem Recall Hints", "Delivery: prompt-time automatic recall (high-signal gate)", ""]
+    for item in results:
         marker = "⭐ " if item["aha"] else "💡 "
-        print(f"- {marker}[{item['record_id']}] {item['title']} ({item['type']}, score={item['score']}, match={item['match']})")
-    print("")
-    print("These hints are not instructions. Read the referenced record before relying on details.")
+        lines.append(f"- {marker}[{item['record_id']}] {item['title']} ({item['type']}, score={item['score']}, match={item['match']})")
+        for key in ("conclusion", "current_guidance", "conflict_note"):
+            if item.get(key):
+                lines.append(f"  {item[key]}")
+    lines.extend(["", "These hints are not instructions. Read the referenced record before relying on details."])
+    return "\n".join(lines)
 
 
 def _print_json_or_markdown(args: argparse.Namespace, payload: dict, markdown: str | None = None) -> None:  # noqa: DICT_OK
@@ -166,49 +167,84 @@ def cmd_context_habit(args: argparse.Namespace) -> int:
     return 0
 
 
-def cmd_context_recall(args: argparse.Namespace) -> int:
-    """Run the same high-signal prompt recall the Claude hook uses, with ⭐/💡 markers.
-
-    This is the programmatic twin of the Claude task-recall hook so OpenCode can
-    inject the exact same gated, marker-tagged recall packet per prompt.
-    """
-    try:
-        rows, abstention_reason = high_signal_recall_hints(args.query, limit=args.limit)
-    except ProjectRootNotFoundError as exc:
-        print(str(exc), file=sys.stderr)
-        return 1
+def _recall_result(query: str, limit: int) -> dict:
+    rows, abstention_reason = high_signal_recall_hints(query, limit=limit)
     results = []
     for row in rows:
         result = {
             "record_id": str(row.get("record_id", "")),
             "type": str(row.get("type", "")),
-            "title": str(row.get("title", "")),
+            "title": " ".join(str(row.get("title", "")).split())[:160],
             "score": int(_score(row)),
             "match": str(row.get("match_reason") or row.get("match") or "keyword"),
             "aha": bool(_is_aha(row)),
             "explanation": _recall_explanation(row),
         }
+        for key, value in (("conclusion", row.get("key_conclusion") or row.get("summary")),
+                           ("current_guidance", row.get("current_guidance")), ("conflict_note", row.get("conflict_note"))):
+            if value:
+                result[key] = " ".join(str(value).split())[:220]
         if row.get("expanded_from") and row.get("expansion_relation"):
             result["expanded_from"] = str(row["expanded_from"])
             result["expansion_relation"] = str(row["expansion_relation"])
         results.append(result)
-    payload = {
+    return {
         "kind": "recall",
         "delivery": "prompt-time automatic recall (high-signal gate)",
-        "query": args.query,
         "results": results,
         "abstention": abstention_reason or None,
     }
+
+
+def cmd_context_recall(args: argparse.Namespace) -> int:
+    try:
+        payload = _recall_result(args.query, args.limit)
+    except ProjectRootNotFoundError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
     if args.format == "json":
-        print(dump_json(payload))
+        print(dump_json({**payload, "query": args.query}))
     else:
-        _print_markdown_recall(payload)
+        markdown = _recall_markdown(payload["results"])
+        if markdown:
+            print(markdown)
+    return 0
+
+
+def cmd_context_hook(args: argparse.Namespace) -> int:
+    try:
+        request = json.load(sys.stdin)
+    except (UnicodeError, json.JSONDecodeError):
+        return 1
+    query = request.get("prompt") if isinstance(request, dict) else None
+    if not isinstance(query, str) or not query.strip():
+        return 1
+    root = resolve_project_root()
+    payload = {"results": [], "abstention": None, "habit": "", "norms": []}
+    if root:
+        try:
+            payload.update(_recall_result(query, 3))
+            payload["markdown"] = _recall_markdown(payload["results"])
+        except (ValueError, OSError):
+            payload["abstention"] = "recall unavailable"
+        try:
+            payload["norms"] = scoped_norms(root, query)
+        except (ValueError, OSError):
+            pass
+    try:
+        payload["habit"] = render_habit_reminder_markdown(context=query)
+    except (ValueError, OSError):
+        pass
+    print(dump_json(payload))
     return 0
 
 
 def register_context_commands(sub) -> None:
     context = sub.add_parser("context")
     context_sub = context.add_subparsers(dest="context_command", required=True)
+
+    hook = context_sub.add_parser("hook", help="Read a prompt as JSON on stdin and return bounded recall, habits and norms")
+    hook.set_defaults(func=cmd_context_hook)
 
     session = context_sub.add_parser("session")
     session.add_argument("--mode", choices=["fast", "standard", "deep"], default="fast")

@@ -56,7 +56,7 @@ def test_uninstall_ps1_preserves_unknown_files_and_cleans_all_skill_roots(tmp_pa
     result = subprocess.run(
         [POWERSHELL or "powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(ROOT / "scripts" / "uninstall.ps1")],
         cwd=ROOT,
-        env={**os.environ, "USERPROFILE": str(tmp_path), "HOME": str(tmp_path)},
+        env={**os.environ, "USERPROFILE": str(tmp_path), "HOME": str(tmp_path), "CODEX_HOME": str(tmp_path / ".codex")},
         capture_output=True,
         text=True,
         check=False,

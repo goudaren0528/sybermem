@@ -307,6 +307,11 @@ def main() -> int:  # noqa: BROAD_EXCEPT_OK
         if source is None:
             return 0
         root = _project_root()
+        if root is not None:
+            from sybermem_core.project import disabled_marker
+
+            if disabled_marker(root).is_file():
+                return 0
         marker = _compact_marker(root)
         if source == "compact" and marker is None:
             return 0

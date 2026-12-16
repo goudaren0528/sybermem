@@ -11,6 +11,8 @@ dist/
 
 AGENTS.override.md
 CLAUDE.local.md
+/.agents/skills/*
+!/.agents/skills/.gitkeep
 /TODO.md
 /tasks/*
 !/tasks/template.md
@@ -36,7 +38,7 @@ CLAUDE.local.md
 /.sybermem/
 
 # >>> SyberMem >>>
-# SyberMem machine-local runtime, scripts, and hook wiring (not shareable memory).
+# SyberMem machine-local runtime, scripts, hook wiring, and derived INDEX (not shareable memory).
 /.sybermem/hooks/
 /.sybermem/.recall-debug.jsonl
 /.sybermem/.recall-outcomes.jsonl
@@ -47,5 +49,6 @@ CLAUDE.local.md
 /.sybermem/.record-intent.json
 /.sybermem/.auto-change-state.json
 /.sybermem/.codex-compact-marker.json
+/.sybermem/INDEX.md
 /.claude/settings.json
 # <<< SyberMem <<<

@@ -569,7 +569,7 @@ def main() -> int:
         from pathlib import Path as _Path
         for p in [
             _Path.home() / '.claude' / 'sybermem' / 'cli' / 'venv' / 'Lib' / 'site-packages',
-            _Path.home() / '.claude' / 'sybermem' / 'cli' / 'venv' / 'lib' / 'python3.10' / 'site-packages',
+            _Path.home() / '.claude' / 'sybermem' / 'cli' / 'venv' / 'lib' / f'python{sys.version_info.major}.{sys.version_info.minor}' / 'site-packages',
         ]:
             if p.exists() and str(p) not in sys.path:
                 sys.path.insert(0, str(p))

@@ -19,7 +19,8 @@ def distribution_script_text(relative_path: Path) -> str:
     return text
 
 
-def test_python_install_common_writes_codex_hook_commands(tmp_path) -> None:
+def test_python_install_common_writes_codex_hook_commands(tmp_path, monkeypatch) -> None:
+    monkeypatch.delenv("CODEX_HOME", raising=False)
     # Given: an existing Codex hooks.json carries an unrelated hook that must be preserved.
     install_common = runpy.run_path(str(ROOT / "scripts" / "_install_common.py"))
     install_codex_hooks = install_common["_install_codex_hooks"]
@@ -51,11 +52,11 @@ def test_python_install_common_writes_codex_hook_commands(tmp_path) -> None:
         "_codex_observability.py",
     }
     assert prompt_handlers[0]["command"] == "python other.py"
-    assert "sybermem_user_prompt.py" in prompt_handlers[1]["command"]
-    assert "sybermem_session_start.py" in data["hooks"]["SessionStart"][0]["command"]
-    assert "sybermem_session_end.py" in data["hooks"]["SessionEnd"][0]["command"]
-    assert "sybermem_stop.py" in data["hooks"]["Stop"][0]["command"]
-    assert "sybermem_post_compact.py" in data["hooks"]["PostCompact"][0]["command"]
+    assert "sybermem_user_prompt.py" in prompt_handlers[1]["hooks"][0]["command"]
+    assert "sybermem_session_start.py" in data["hooks"]["SessionStart"][0]["hooks"][0]["command"]
+    assert "sybermem_session_end.py" in data["hooks"]["SessionEnd"][0]["hooks"][0]["command"]
+    assert "sybermem_stop.py" in data["hooks"]["Stop"][0]["hooks"][0]["command"]
+    assert "sybermem_post_compact.py" in data["hooks"]["PostCompact"][0]["hooks"][0]["command"]
 
 
 def test_python_install_runtime_reuses_existing_venv(monkeypatch, tmp_path) -> None:
@@ -78,8 +79,8 @@ def test_python_install_runtime_reuses_existing_venv(monkeypatch, tmp_path) -> N
     home = tmp_path / "home"
     venv_scripts = home / ".claude" / "sybermem" / "cli" / "venv" / "Scripts"
     venv_scripts.mkdir(parents=True)
-    (venv_scripts / "python").write_text("python", encoding="utf-8")
-    (venv_scripts / "pip").write_text("pip", encoding="utf-8")
+    (venv_scripts / "python.exe").write_text("python", encoding="utf-8")
+    (venv_scripts / "pip.exe").write_text("pip", encoding="utf-8")
     runpy.run_path(str(scripts / "claude-runtime-deploy.py"))["deploy"](root, home)
 
     def fake_run(command: list[str], *, check: bool) -> subprocess.CompletedProcess[str]:
@@ -96,7 +97,7 @@ def test_python_install_runtime_reuses_existing_venv(monkeypatch, tmp_path) -> N
     assert (home / ".claude" / "sybermem" / "opencode-install.py").read_bytes() == (scripts / "opencode-install.py").read_bytes()
     assert not any(command[1:3] == ["-m", "venv"] for command in commands)
     assert commands[0][:2] == [sys.executable, str(scripts / "claude-runtime-deploy.py")]
-    assert [command[0] for command in commands[1:]] == [str(venv_scripts / "python"), str(venv_scripts / "pip")]
+    assert [command[0] for command in commands[1:]] == [str(venv_scripts / "python.exe"), str(venv_scripts / "pip.exe")]
     assert any(command[1:5] == ["-m", "pip", "install", "--upgrade"] for command in commands)
     assert any("--force-reinstall" in command for command in commands)
 
@@ -216,11 +217,12 @@ def test_codex_user_prompt_hook_source_captures_prompt_context() -> None:
     assert "UserPromptSubmit" in hook_source
     assert "hookSpecificOutput" in hook_source
     assert "additionalContext" in hook_source
-    assert '"context"' in hook_source
-    assert '"recall"' in hook_source
-    assert '"habit"' in hook_source
-    assert "--delivery" in hook_source
-    assert "prompt-time" in hook_source
+    assert '[*command, "context", "hook"]' in hook_source
+    assert 'input=json.dumps({"prompt": prompt})' in hook_source
+    assert 'payload.get("results"' in hook_source
+    assert 'payload.get("habit"' in hook_source
+    assert 'payload.get("norms"' in hook_source
+    assert "请在你回复的第一行" not in hook_source
     assert "classify_record_intent" in hook_source
     assert ".record-intent.json" in hook_source
     assert "auto-resume" not in hook_source.lower()

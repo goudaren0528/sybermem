@@ -100,6 +100,9 @@ def write_routed_launcher(home: Path, outputs: dict[str, str], exit_code: int = 
         "key = ''\n"
         "if 'context' in args and 'session' in args:\n"
         "    key = 'context session'\n"
+        "elif args == ['context', 'hook']:\n"
+        "    assert json.load(sys.stdin)['prompt']\n"
+        "    key = 'context hook'\n"
         "elif 'context' in args and 'recall' in args:\n"
         "    key = 'context recall'\n"
         "elif 'context' in args and 'habit' in args:\n"
@@ -160,25 +163,18 @@ def create_sybermem_project(root: Path) -> Path:
 def test_codex_user_prompt_hook_emits_additional_context_for_habit_reminder(tmp_path: Path) -> None:
     # Given: the fixed user-level launcher returns a Codex-eligible habit reminder
     reminder = "## User Habit Reminder\n\n- Apply the saved workflow habit."
-    write_fixed_launcher(tmp_path, reminder)
+    write_routed_launcher(tmp_path, {"context hook": json.dumps({"habit": reminder})})
     payload = json.dumps({"hookEventName": "UserPromptSubmit", "userPrompt": "planning task"})
 
     # When: Codex invokes the hook with prompt JSON on stdin
     result = run_hook(payload, tmp_path)
 
-    # Then: stdout contains the UserPromptSubmit additionalContext packet with the
-    # enhanced marker (counts + record ids + restate instruction) and a systemMessage.
     assert result.returncode == 0
     output = json.loads(result.stdout)
     context = output["hookSpecificOutput"]["additionalContext"]
     assert output["hookSpecificOutput"]["hookEventName"] == "UserPromptSubmit"
     assert context == (
         "## SyberMem Codex Context\n\n"
-        "（请在你回复的第一行原样告知用户：⭐ SyberMem 本轮参考了 0 条项目记忆 · 1 条习惯 · 0 条规范）\n\n"
-        "本轮注入摘要：recall=0, habit=1, norm=0\n"
-        "- [recall] （无）\n"
-        "- [habit] （无）\n"
-        "- [norms] （无）\n\n"
         "## User Habit Reminder\n\n"
         "- Apply the saved workflow habit.\n"
     )
@@ -215,23 +211,17 @@ def test_codex_user_prompt_hook_combines_recall_and_habit(tmp_path: Path) -> Non
     # Given: recall and habit context both match the same prompt
     recall = "## SyberMem Recall Hints\n\n- STAR change-1: Recall this architecture."
     habit = "## User Habit Reminder\n\n- Apply the saved workflow habit."
-    write_routed_launcher(tmp_path, {"context recall": recall, "context habit": habit})
+    write_routed_launcher(tmp_path, {"context hook": json.dumps({"results": [{"record_id": "change-1"}], "markdown": recall, "habit": habit})})
     payload = json.dumps({"hookEventName": "UserPromptSubmit", "userPrompt": "planning task"})
 
     # When: Codex invokes the user prompt hook
     result = run_hook(payload, tmp_path)
 
-    # Then: both sections are composed into one additionalContext packet with the
-    # enhanced marker carrying real per-lane counts and the recall record id.
     assert result.returncode == 0
+    assert "recall=1 habit=1 norm=0" in json.loads(result.stdout)["systemMessage"]
     context = json.loads(result.stdout)["hookSpecificOutput"]["additionalContext"]
     assert context == (
         "## SyberMem Codex Context\n\n"
-        "（请在你回复的第一行原样告知用户：⭐ SyberMem 本轮参考了 1 条项目记忆 · 1 条习惯 · 0 条规范）\n\n"
-        "本轮注入摘要：recall=1, habit=1, norm=0\n"
-        "- [recall] change-1\n"
-        "- [habit] （无）\n"
-        "- [norms] （无）\n\n"
         "## SyberMem Recall Hints\n\n- STAR change-1: Recall this architecture.\n\n"
         "## User Habit Reminder\n\n- Apply the saved workflow habit.\n"
     )
@@ -241,7 +231,7 @@ def test_codex_user_prompt_hook_combines_recall_and_habit(tmp_path: Path) -> Non
 def test_codex_user_prompt_hook_emits_recall_without_habit(tmp_path: Path) -> None:
     # Given: only project recall has high-signal results
     recall = "## SyberMem Recall Hints\n\n- HINT decision-1: Use the current approach."
-    write_routed_launcher(tmp_path, {"context recall": recall, "context habit": ""})
+    write_routed_launcher(tmp_path, {"context hook": json.dumps({"results": [{"record_id": "decision-1"}], "markdown": recall})})
     payload = json.dumps({"hookEventName": "UserPromptSubmit", "userPrompt": "architecture"})
 
     # When: the hook runs
@@ -251,11 +241,6 @@ def test_codex_user_prompt_hook_emits_recall_without_habit(tmp_path: Path) -> No
     assert result.returncode == 0
     assert json.loads(result.stdout)["hookSpecificOutput"]["additionalContext"] == (
         "## SyberMem Codex Context\n\n"
-        "（请在你回复的第一行原样告知用户：⭐ SyberMem 本轮参考了 1 条项目记忆 · 0 条习惯 · 0 条规范）\n\n"
-        "本轮注入摘要：recall=1, habit=0, norm=0\n"
-        "- [recall] decision-1\n"
-        "- [habit] （无）\n"
-        "- [norms] （无）\n\n"
         f"{recall}\n"
     )
     assert result.stderr == ""
@@ -264,23 +249,17 @@ def test_codex_user_prompt_hook_emits_recall_without_habit(tmp_path: Path) -> No
 def test_codex_user_prompt_hook_marks_scoped_norms(tmp_path: Path) -> None:
     # Given: scoped project norms match the prompt while recall and habit abstain.
     norms_json = json.dumps({"norms": [{"record_id": "norm-1", "scope": "path:docs/**", "statement": "Document public update paths."}]})
-    write_routed_launcher(tmp_path, {"context recall": "", "context habit": "", "norms list": norms_json})
+    write_routed_launcher(tmp_path, {"context hook": norms_json})
     payload = json.dumps({"hookEventName": "UserPromptSubmit", "userPrompt": "update docs"})
 
     # When: Codex invokes the user prompt hook
     result = run_hook(payload, tmp_path)
 
-    # Then: the additionalContext has a visible Codex marker for project norms with
-    # the enhanced counts + norm record id.
     assert result.returncode == 0
+    assert "recall=0 habit=0 norm=1" in json.loads(result.stdout)["systemMessage"]
     context = json.loads(result.stdout)["hookSpecificOutput"]["additionalContext"]
     assert context == (
         "## SyberMem Codex Context\n\n"
-        "（请在你回复的第一行原样告知用户：⭐ SyberMem 本轮参考了 0 条项目记忆 · 0 条习惯 · 1 条规范）\n\n"
-        "本轮注入摘要：recall=0, habit=0, norm=1\n"
-        "- [recall] （无）\n"
-        "- [habit] （无）\n"
-        "- [norms] norm-1\n\n"
         "## Relevant Project Norms\n"
         "- [norm-1] (path:docs/**) Document public update paths.\n"
     )
@@ -290,7 +269,7 @@ def test_codex_user_prompt_hook_marks_scoped_norms(tmp_path: Path) -> None:
 def test_codex_user_prompt_hook_accepts_prompt_key(tmp_path: Path) -> None:
     # Given: Codex stdin uses the alternate prompt field name
     reminder = "## User Habit Reminder\n\n- Use the prompt field."
-    write_fixed_launcher(tmp_path, reminder)
+    write_routed_launcher(tmp_path, {"context hook": json.dumps({"habit": reminder})})
     payload = json.dumps({"prompt": "review handoff"})
 
     # When: the hook runs

@@ -1,5 +1,13 @@
 # Installation Guide
 
+## Install one client from a checkout
+
+From the SyberMem checkout, run `python scripts/update.py --host codex`, replacing `codex` with `claude` or `opencode` as needed. This works for first installation and upgrades. Omitting `--host` or using `all` installs all clients. The shell and PowerShell installers below also target all clients. All paths share the existing CLI runtime directory under `~/.claude/sybermem`; this does not require Claude Code to be installed.
+
+In the target Git repository, confirm the project root and run `sybermem project refresh --host codex --root "." --format json`. Use the same client name as for installation. `--host claude` requires a compatible Claude Code installation, writes four managed handlers using `type: command` with `args`, and migrates earlier `exec` entries. Explicit `codex` and `opencode` skip Claude configuration. Without `--host`, refresh detects Claude automatically. For a shared project, refresh with `--host claude` to enable Claude hooks as well.
+
+After an upgrade, open a new session. Check Claude settings with `claude doctor` and review Codex hooks in `/hooks`. A valid manifest or an installed file does not prove that a client executed a hook. Do not install both script-managed hooks and a second plugin copy of the same integration.
+
 ## Upgrading existing projects
 
 Refreshing the global install alone does not automatically refresh project-local hooks, templates, or managed settings patches. After every global install or update, open each target project and run `/sybermem-update`.
@@ -40,7 +48,7 @@ The repository already includes `.claude-plugin/plugin.json` and `.claude-plugin
 
 ### Claude Code / OpenCode / Codex 脚本安装（兼容模式）
 
-Script install remains supported as the compatibility path. These commands refresh the user-level Claude Code skills, OpenCode skills, Codex skills, the OpenCode plugin, the Codex `SessionStart` / `UserPromptSubmit` / `Stop` / `PostCompact` hooks, and the CLI/Core runtime. User Habit Memory ships through the Core/CLI runtime plus `/sybermem-habit`, and stores data in the user-owned `~/.sybermem/user-habits/` tree, so it does not require a project `.sybermem/` migration. Scoped uninstall ships through the same update path: `/sybermem-uninstall` is copied to all supported skill roots, and the refreshed CLI provides `sybermem uninstall --scope project|global`.
+Script install remains supported as the compatibility path. These commands refresh the user-level Claude Code skills, OpenCode skills, Codex skills, the OpenCode plugin, the Codex `SessionStart` / `UserPromptSubmit` / `SessionEnd` / `Stop` / `PostCompact` hooks, and the CLI/Core runtime. User Habit Memory ships through the Core/CLI runtime plus `/sybermem-habit`, and stores data in the user-owned `~/.sybermem/user-habits/` tree, so it does not require a project `.sybermem/` migration. Scoped uninstall ships through the same update path: `/sybermem-uninstall` is copied to all supported skill roots, and the refreshed CLI provides `sybermem uninstall --scope project|global`.
 
 Installers also create an agent-safe fixed CLI launcher: `$HOME/.claude/sybermem/cli/sybermem` on macOS / Linux and `%USERPROFILE%\.claude\sybermem\cli\sybermem.cmd` on Windows. OpenCode plugin code, the Codex hooks, and CLI-using skills prefer that launcher when a child agent process cannot resolve bare `sybermem`. The scripts do not modify persistent PATH by default; adding the launcher directory to PATH is optional user configuration.
 
@@ -80,7 +88,7 @@ Clone the repo, then run the local install script.
 ```bash
 # macOS / Linux
 git clone https://github.com/goudaren0528/sybermem.git
-cd sybermem && ./scripts/install.sh
+cd sybermem && bash scripts/install.sh
 ```
 
 ```powershell
@@ -99,7 +107,7 @@ On OpenCode, `/sybermem-resume` is manual and read-only; `/sybermem-search` and 
 
 ### Codex
 
-Codex support is partial runtime integration plus user skills. The global install/update scripts copy `packages/claude-skills` to `~/.agents/skills` on macOS / Linux and `%USERPROFILE%\.agents\skills` on Windows with the `Codex` target label, and they install `~/.codex/hooks/sybermem_session_start.py`, `sybermem_user_prompt.py`, `sybermem_stop.py`, and `sybermem_post_compact.py` plus `SessionStart` / `UserPromptSubmit` / `Stop` / `PostCompact` merges in `~/.codex/hooks.json`. Project setup still uses `/sybermem-init-project` or `/sybermem-update`, which refresh `.sybermem/` for Codex agents and remove any legacy SyberMem protocol block from `AGENTS.md`. Project health checks can also discover current templates from the Codex-installed `~/.agents/skills/sybermem-init-project/project-files` tree.
+User skills live in `~/.agents/skills`. Invoke them with `$sybermem-init-project` or `$sybermem-update` in Codex. The shared installer registers five nested groups under `$CODEX_HOME/hooks.json` (default `~/.codex/hooks.json`). Use the same profile during upgrade and uninstall. Review new or changed definitions in `/hooks` before trusting them. Project setup with `--host codex` does not require Claude Code.
 
 For Codex-specific boundaries and verification, see [`.codex/INSTALL.md`](.codex/INSTALL.md). Codex now supports bounded startup context through `SessionStart`, high-signal project recall/User Habit Memory reminders/record-intent capture through `UserPromptSubmit` + `hookSpecificOutput.additionalContext`, loop-safe record nudges through `Stop`, and compact re-seed markers through `PostCompact`, but do not expect `.codex/config.toml`, hidden auto-resume, background automation, prompt/agent handler runtimes, or direct compaction prompt injection.
 
@@ -113,7 +121,7 @@ Re-run the one-liner install command. This is a real global runtime refresh, not
 - OpenCode skills
 - Codex skills
 - OpenCode plugin selected by host major: V1 separate `sybermem-v1.ts` → `~/.config/opencode/plugins/sybermem.ts`; V2 complete `dist-v2` package → `~/.config/opencode/sybermem-v2/` with one directory plugin entry (never both loaded)
-- Codex SessionStart / UserPromptSubmit / Stop / PostCompact hooks
+- Codex SessionStart / UserPromptSubmit / SessionEnd / Stop / PostCompact hooks
 - CLI / Core runtime
 
 This includes `/sybermem-habit` and `sybermem habit add/list/search/pause/delete/remind/inject`. Habit data stays in user-level storage and is not copied into existing project records by `/sybermem-update`.

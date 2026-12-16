@@ -60,8 +60,10 @@ validation requires VM/OS isolation and has not yet been performed.
 Normalize the user-confirmed target to an absolute path before running the command;
 show that normalized path and reconfirm if it differs from the intended scope.
 Compare returned `root` using that same normalized target. These checks do not prove
-model consumption. Only `doctor --runtime` and `project refresh --root` are
-authorized interface additions in this change.
+model consumption. For a single-host update, use `python scripts/update.py --host codex`
+from a trusted checkout, substituting `claude` or `opencode` as appropriate. Append
+the same `--host` argument to project refresh once verified in `--help`. Do not
+install other hosts or repair Claude settings when Claude was not selected.
 
 Resolve project root by walking up from cwd to find `.sybermem/` + (`.sybermem/project.yaml` OR `.claude/settings.json`).
 First confirm the target existing directory with the user; cwd alone is not authorization.

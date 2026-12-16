@@ -7,8 +7,9 @@ import tempfile
 from pathlib import Path
 from typing import Final, TypedDict
 
-from .project import ensure_project_yaml, shared_agent_instructions
-from .project_refresh_settings import migrate_settings_file
+from .project import disabled_marker, ensure_project_yaml, shared_agent_instructions
+from .project_refresh_settings import _guard, migrate_settings_file
+from .project_index import DuplicateRecordIdError, InvalidRecordMetadataError, build_project_index
 from .claude_hook_health import check_managed_claude_hooks
 from . import claude_hook_contract
 from .version import get_installed_version
@@ -95,10 +96,14 @@ def discover_template_roots() -> tuple[Path, ...]:
 
 
 def refresh_project(root: Path, template_roots: tuple[Path, ...] | None = None,
-                    *, git_env: dict[str, str] | None = None) -> ProjectRefreshReport:
+                    *, git_env: dict[str, str] | None = None, host: str = "auto") -> ProjectRefreshReport:
     resolved_root = root.resolve()
     shared_instructions = shared_agent_instructions(resolved_root)
     roots = template_roots if template_roots is not None else discover_template_roots()
+    if template_roots is None and host in {"claude", "opencode", "codex"}:
+        preferred = GLOBAL_TEMPLATE_PROJECT_FILES[("claude", "opencode", "codex").index(host)]
+        if preferred in roots:
+            roots = (preferred,)
     templates = _load_templates(roots)
     files: dict[str, FileRefresh] = {}
     actions_needed: list[str] = []
@@ -107,13 +112,24 @@ def refresh_project(root: Path, template_roots: tuple[Path, ...] | None = None,
     preserved_custom: list[str] = []
     claude_hooks = "not_configured"
     claude_hook_health: dict = {"status": "not_configured", "errors": []}
-    claude_version = (claude_hook_contract.probe_claude_version() or ()) if ".claude/settings.json" in templates else None
+    claude_version = None
+    if host not in {"auto", "claude", "codex", "opencode"}:
+        raise ValueError("Unknown project host")
+    if host == "claude" and ".claude/settings.json" not in templates:
+        raise ValueError("Claude project template missing; install the Claude skills first")
+    if ".claude/settings.json" in templates:
+        if host in {"auto", "claude"}:
+            claude_version = claude_hook_contract.probe_claude_version() or ()
+        if host in {"codex", "opencode"} or (host == "auto" and not claude_version):
+            templates.pop(".claude/settings.json")
 
     _ensure_known_dirs(resolved_root)
     for rel_path, template_text in templates.items():
         if rel_path in INSTRUCTION_FILES:
             # CLAUDE.md / AGENTS.md are no longer created or refreshed by SyberMem.
             # Legacy protocol blocks are removed by the migration below.
+            continue
+        if rel_path == ".sybermem/INDEX.md":
             continue
         if rel_path == ".claude/settings.json":
             outcome = _refresh_settings_file(resolved_root, template_text, version=claude_version)
@@ -146,6 +162,19 @@ def refresh_project(root: Path, template_roots: tuple[Path, ...] | None = None,
         actions_needed.append(yaml_action)
         actions_applied.append(yaml_action)
 
+    index_name = ".sybermem/INDEX.md"
+    if index_name in templates:
+        index_path = _guard_project_path(resolved_root, index_name)
+        if index_path.is_file():
+            files[index_name] = {"status": "fresh_custom"}
+        else:
+            try:
+                _write_text(index_path, build_project_index(resolved_root))
+            except (DuplicateRecordIdError, InvalidRecordMetadataError) as exc:
+                raise ValueError(str(exc)) from exc
+            files[index_name] = {"status": "created", "action": "build .sybermem/INDEX.md from records"}
+            _collect_actions(files[index_name], actions_needed, actions_applied, actions_skipped)
+
     # Ignore machine-local SyberMem runtime/scripts and the locally derived INDEX
     # in the user's .gitignore. Skipped for non-git projects. Records and other
     # canonical memory remain shareable and committable.
@@ -175,6 +204,11 @@ def refresh_project(root: Path, template_roots: tuple[Path, ...] | None = None,
             _collect_actions(files[".claude/settings.json:health"], actions_needed, actions_applied, actions_skipped)
     if not failed:
         version_outcome = _stamp_project_version(resolved_root)
+        marker = disabled_marker(resolved_root)
+        if marker.is_file() and not marker.is_symlink():
+            _guard(marker)
+            marker.unlink()
+            actions_applied.append("reactivate local project hooks")
         if not yaml_created:
             files[".sybermem/project.yaml"] = version_outcome
             _collect_actions(version_outcome, actions_needed, actions_applied, actions_skipped)

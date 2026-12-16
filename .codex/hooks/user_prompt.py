@@ -24,7 +24,6 @@ REMINDER_HEADING: Final = "## User Habit Reminder"
 NORMS_HEADING: Final = "## Relevant Project Norms"
 SYBERMEM_TIMEOUT_SECONDS: Final = 5
 RECORD_INTENT_PATH: Final = ".sybermem/.record-intent.json"
-RECORD_ID_RE: Final = re.compile(r"\b(?:change|decision|requirement|bug|digest|habit|norm)-[a-z0-9-]+\b", re.IGNORECASE)
 
 
 def _system_message_enabled() -> bool:
@@ -60,6 +59,9 @@ def _fixed_launcher() -> Path:
 
 def _sybermem_command() -> list[str] | None:
     fixed = _fixed_launcher()
+    installed = fixed.parent / "venv" / ("Scripts/sybermem.exe" if os.name == "nt" else "bin/sybermem")
+    if installed.is_file():
+        return [str(installed)]
     if fixed.is_file():
         return [str(fixed)]
     bare = shutil.which("sybermem")
@@ -73,6 +75,9 @@ def _parse_stdin(stdin_text: str) -> tuple[str | None, str]:
     data: JsonValue = json.loads(stdin_text)
     if not isinstance(data, dict):
         return None, ""
+    event = data.get("hook_event_name") or data.get("hookEventName")
+    if event not in (None, HOOK_EVENT_NAME):
+        return None, ""
     prompt = _string_field(data, "userPrompt") or _string_field(data, "prompt")
     session_id = _string_field(data, "session_id") or _string_field(data, "sessionId") or ""
     return (prompt if prompt else None), session_id
@@ -85,75 +90,33 @@ def _string_field(data: dict[str, JsonValue], key: str) -> str | None:
     return None
 
 
-def _run_cli(args: list[str]) -> str:
+def _prompt_context(prompt: str) -> dict:
     command = _sybermem_command()
     if command is None:
-        return ""
+        raise FileNotFoundError("SyberMem CLI not installed")
     result = subprocess.run(
-        [*command, *args],
+        [*command, "context", "hook"], input=json.dumps({"prompt": prompt}),
         env={**os.environ, "PYTHONIOENCODING": "utf-8"},
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        capture_output=True,
-        check=False,
+        text=True, encoding="utf-8", capture_output=True, check=False,
         timeout=SYBERMEM_TIMEOUT_SECONDS,
     )
-    if result.returncode != 0:
-        return ""
-    return result.stdout
-
-
-def _context_markdown(prompt: str, kind: str) -> str:
-    if kind == "recall":
-        return _run_cli(["context", "recall", "--query", prompt, "--format", "markdown"])
-    return _run_cli(["context", "habit", "--context", prompt, "--delivery", "prompt-time", "--format", "markdown"])
-
-
-def _recall_json(prompt: str) -> tuple[list[str], list[str], str]:
-    """A4: precise recall counts/ids/abstention via JSON.
-
-    Returns (record_ids, match_classes, abstention_reason). Fail-open to empty.
-    """
-    raw = _run_cli(["context", "recall", "--query", prompt, "--format", "json"])
-    if not raw.strip():
-        return [], [], ""
-    try:
-        payload = json.loads(raw)
-    except (json.JSONDecodeError, ValueError):
-        return [], [], ""
+    if result.returncode or not result.stdout.strip():
+        raise ValueError("SyberMem CLI returned no hook response")
+    payload = json.loads(result.stdout)
     if not isinstance(payload, dict):
-        return [], [], ""
-    results = payload.get("results")
-    record_ids: list[str] = []
-    match_classes: list[str] = []
-    if isinstance(results, list):
-        for row in results:
-            if not isinstance(row, dict):
-                continue
-            rid = str(row.get("record_id", "")).strip().lower()
-            if rid:
-                record_ids.append(rid)
-            match = str(row.get("match", "")).strip().lower()
-            if match:
-                match_classes.append(match)
-    abstention = payload.get("abstention")
-    reason = str(abstention).strip() if isinstance(abstention, str) else ""
-    return record_ids, match_classes, reason
+        raise ValueError("Invalid SyberMem hook response")
+    return payload
 
 
 def _core_paths() -> list[Path]:
     paths: list[Path] = []
-    source_root = Path(__file__).resolve().parents[2]
-    paths.append(source_root / "packages" / "core")
-
     fixed = _fixed_launcher()
     if os.name == "nt":
         paths.append(fixed.parent / "venv" / "Lib" / "site-packages")
     else:
         lib = fixed.parent / "venv" / "lib"
         if lib.is_dir():
-            paths.extend(path / "site-packages" for path in lib.glob("python*"))
+            paths.append(lib / f"python{sys.version_info.major}.{sys.version_info.minor}" / "site-packages")
     return paths
 
 
@@ -188,54 +151,6 @@ def _capture_record_intent(prompt: str) -> None:
         "phrase": "",
     }
     (root / RECORD_INTENT_PATH).write_text(json.dumps(payload, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-
-
-def _scoped_norms_section(prompt: str) -> str:
-    """Render a '## Relevant Project Norms' section for scoped norms matching this prompt.
-
-    Global norms are delivered by SessionStart (the constitution); this surfaces only
-    scoped norms via 'norms list --scope scoped --context <prompt>' (JSON). Fail-open.
-    """
-    command = _sybermem_command()
-    if command is None:
-        return ""
-    try:
-        result = subprocess.run(
-            [*command, "norms", "list", "--scope", "scoped", "--context", prompt, "--format", "json"],
-            env={**os.environ, "PYTHONIOENCODING": "utf-8"},
-            text=True, encoding="utf-8", errors="replace",
-            capture_output=True, check=False, timeout=SYBERMEM_TIMEOUT_SECONDS,
-        )
-        if result.returncode != 0 or not result.stdout.strip():
-            return ""
-        norms = json.loads(result.stdout).get("norms")
-        if not isinstance(norms, list) or not norms:
-            return ""
-        lines = ["## Relevant Project Norms"]
-        for norm in norms:
-            if not isinstance(norm, dict):
-                continue
-            statement = str(norm.get("statement", "")).strip()
-            record_id = str(norm.get("record_id", "")).strip()
-            scope = str(norm.get("scope", "")).strip() or "scoped"
-            if statement:
-                lines.append(f"- [{record_id}] ({scope}) {statement}")
-        return "\n".join(lines) if len(lines) > 1 else ""
-    except Exception:
-        return ""
-
-
-def _count_bullets(section: str, prefix: str = "- ") -> int:
-    return sum(1 for line in section.splitlines() if line.strip().startswith(prefix))
-
-
-def _ids_in(text: str) -> list[str]:
-    seen: list[str] = []
-    for match in RECORD_ID_RE.findall(text):
-        lowered = match.lower()
-        if lowered not in seen:
-            seen.append(lowered)
-    return seen
 
 
 class Injection:
@@ -274,47 +189,40 @@ class Injection:
 
 def _collect_injection(prompt: str) -> Injection:
     inj = Injection()
-    # Recall: JSON for precise counts/ids/abstention (A4), markdown for the model text.
-    recall_ids, match_classes, reason = _recall_json(prompt)
-    inj.recall_abstention_reason = reason
-    recall_md = _context_markdown(prompt, "recall").strip()
-    if recall_md.startswith(RECALL_HEADING):
-        inj.sections.append(recall_md)
-        inj.recall_ids = recall_ids or _ids_in(recall_md)
-        inj.recall_match_classes = match_classes
-        inj.recall_chars = len(recall_md)
-    # Habit reminder (markdown is the contract surface).
-    habit_md = _context_markdown(prompt, "habit").strip()
-    if habit_md.startswith(REMINDER_HEADING):
-        inj.sections.append(habit_md)
-        inj.habit_ids = [rid for rid in _ids_in(habit_md) if rid.startswith("habit-")]
-        inj.habit_count = _count_bullets(habit_md, "- [habit-") or (1 if habit_md else 0)
-        inj.habit_chars = len(habit_md)
-    # Scoped norms.
-    norms_md = _scoped_norms_section(prompt).strip()
-    if norms_md.startswith(NORMS_HEADING):
-        inj.sections.append(norms_md)
-        inj.norm_ids = [rid for rid in _ids_in(norms_md) if rid.startswith("norm-")]
-        inj.norm_count = _count_bullets(norms_md, "- [norm-")
-        inj.norm_chars = len(norms_md)
+    payload = _prompt_context(prompt)
+    inj.recall_abstention_reason = str(payload.get("abstention") or "")[:160]
+    rows = payload.get("results", [])
+    markdown = payload.get("markdown", "")
+    if isinstance(rows, list) and isinstance(markdown, str) and markdown.startswith(RECALL_HEADING):
+        for row in rows[:3]:
+            if isinstance(row, dict) and row.get("record_id"):
+                inj.recall_ids.append(str(row["record_id"])[:80])
+                inj.recall_match_classes.append(str(row.get("match", ""))[:32])
+        if inj.recall_ids:
+            inj.sections.append(markdown.strip())
+            inj.recall_chars = len(inj.sections[-1])
+    habit = payload.get("habit", "")
+    if isinstance(habit, str) and habit.startswith(REMINDER_HEADING) and "- " in habit:
+        inj.sections.append(habit.strip())
+        inj.habit_ids = re.findall(r"^- \[(habit-[a-z0-9-]+)\]", habit, re.MULTILINE)
+        inj.habit_count = len(inj.habit_ids) or 1
+        inj.habit_chars = len(inj.sections[-1])
+    norms = payload.get("norms", [])
+    if isinstance(norms, list):
+        lines = [NORMS_HEADING]
+        for norm in norms[:5]:
+            if not isinstance(norm, dict) or not norm.get("statement") or not norm.get("record_id"):
+                continue
+            record_id = str(norm["record_id"])[:80]
+            scope = str(norm.get("scope") or "scoped")[:100]
+            statement = " ".join(str(norm["statement"]).split())[:320]
+            lines.append(f"- [{record_id}] ({scope}) {statement}")
+            inj.norm_ids.append(record_id)
+        if inj.norm_ids:
+            inj.sections.append("\n".join(lines))
+            inj.norm_count = len(inj.norm_ids)
+            inj.norm_chars = len(inj.sections[-1])
     return inj
-
-
-def _summary_marker(inj: Injection) -> str:
-    """B3: enhanced marker with per-lane counts, record ids, and a restate instruction
-    so the model surfaces recall to the user (the only Desktop-visible path).
-    """
-    lines = [
-        CODEX_CONTEXT_HEADING,
-        "",
-        f"（请在你回复的第一行原样告知用户：⭐ SyberMem 本轮参考了 {inj.recall_count} 条项目记忆 · {inj.habit_count} 条习惯 · {inj.norm_count} 条规范）",
-        "",
-        f"本轮注入摘要：recall={inj.recall_count}, habit={inj.habit_count}, norm={inj.norm_count}",
-    ]
-    lines.append(f"- [recall] {', '.join(inj.recall_ids) if inj.recall_ids else '（无）'}")
-    lines.append(f"- [habit] {', '.join(inj.habit_ids) if inj.habit_ids else '（无）'}")
-    lines.append(f"- [norms] {', '.join(inj.norm_ids) if inj.norm_ids else '（无）'}")
-    return "\n".join(lines)
 
 
 def _system_message(inj: Injection) -> str:
@@ -324,7 +232,7 @@ def _system_message(inj: Injection) -> str:
 def _hook_output(inj: Injection) -> HookOutput | None:
     if not inj.injected:
         return None
-    additional_context = "\n\n".join([_summary_marker(inj), *inj.sections]) + "\n"
+    additional_context = "\n\n".join([CODEX_CONTEXT_HEADING, *inj.sections]) + "\n"
     output: HookOutput = {
         "hookSpecificOutput": {
             "hookEventName": HOOK_EVENT_NAME,
@@ -378,44 +286,28 @@ def _resolve_root_str() -> str:
 def main() -> int:  # noqa: BROAD_EXCEPT_OK
     try:
         prompt, session_id = _parse_stdin(sys.stdin.read())
-        if prompt is None:
+        if prompt is None or not prompt.strip():
             return 0
+        root_str = _resolve_root_str()
+        if root_str:
+            from sybermem_core.project import disabled_marker
+
+            if disabled_marker(Path(root_str)).is_file():
+                return 0
         try:
             _capture_record_intent(prompt)
         except Exception:
             pass
         inj = _collect_injection(prompt)
-        try:
-            root_str = _resolve_root_str()
-            if root_str:
-                _journal(root_str, session_id, inj)
-        except Exception:
-            pass
         output = _hook_output(inj)
         if output is not None:
-            _write_stdout(json.dumps(output, ensure_ascii=False))
+            sys.stdout.buffer.write(json.dumps(output, ensure_ascii=False).encode("utf-8"))
+            sys.stdout.buffer.flush()
+        if root_str:
+            _journal(root_str, session_id, inj)
     except Exception:
         return 0
     return 0
-
-
-def _write_stdout(text: str) -> None:
-    """Write to stdout as UTF-8 regardless of the console's default encoding.
-
-    The additionalContext marker and systemMessage carry non-ASCII (⭐, CJK). On a
-    Windows console defaulting to GBK, sys.stdout.write would raise
-    UnicodeEncodeError and the whole hook would silently emit nothing. Reconfigure
-    to UTF-8 (fall back to a manual UTF-8 buffer write), so Codex always receives
-    valid JSON.
-    """
-    try:
-        sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[attr-defined]
-        sys.stdout.write(text)
-    except Exception:
-        try:
-            sys.stdout.buffer.write(text.encode("utf-8"))
-        except Exception:
-            pass
 
 
 if __name__ == "__main__":

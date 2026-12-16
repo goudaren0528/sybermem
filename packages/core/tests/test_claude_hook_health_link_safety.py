@@ -37,7 +37,7 @@ def _fixture(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Pat
         (targets / name).write_text("raise RuntimeError('DO_NOT_RUN')\n")
     events = {"UserPromptSubmit": ["user_prompt"], "SessionStart": ["session_start_context"],
               "Stop": ["record_change_on_stop", "recall_outcome_on_stop"]}
-    hooks = {event: [{"hooks": [{"type": "exec", "command": str(contract.executable_python()),
+    hooks = {event: [{"hooks": [{"type": "command", "command": str(contract.executable_python()),
                "args": [str(launcher), identity, "--timeout-seconds", "20"], "timeout": 30}
               for identity in ids]}] for event, ids in events.items()}
     settings = root / ".claude" / "settings.json"

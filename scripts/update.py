@@ -13,11 +13,9 @@ def main() -> int:
     print("=== SyberMem Python Update ===")
     parser = argparse.ArgumentParser()
     parser.add_argument("--opencode-major", choices=("1", "2"))
+    parser.add_argument("--host", choices=("all", "claude", "codex", "opencode"), default="all")
     args = parser.parse_args()
-    install_from_checkout(root, args.opencode_major)
-    print("Available Skills:")
-    for name in ("sybermem-init-project", "sybermem-record", "sybermem-summary", "sybermem-resume", "sybermem-digest", "sybermem-phase-analyze", "using-sybermem", "sybermem-update", "sybermem-search", "sybermem-theme-digest", "sybermem-habit", "sybermem-uninstall"):
-        print(f"  /{name}")
+    install_from_checkout(root, args.opencode_major, host=args.host)
     print("=== Update Complete ===")
     return 0
 

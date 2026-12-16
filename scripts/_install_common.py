@@ -1,8 +1,9 @@
 from __future__ import annotations
 
-import json
 import os
 from pathlib import Path
+import runpy
+import shlex
 import shutil
 import subprocess
 import sys
@@ -41,12 +42,14 @@ def _remove_managed(root: Path, name: str, remover: Path) -> None:
     )
 
 
-def _sync_skills(source: Path, home: Path, remover: Path) -> None:
-    for target, label in (
-        (home / ".claude" / "skills", "Claude Code"),
-        (home / ".config" / "opencode" / "skills", "OpenCode"),
-        (home / ".agents" / "skills", "Codex"),
+def _sync_skills(source: Path, home: Path, remover: Path, host: str = "all") -> None:
+    for client, target, label in (
+        ("claude", home / ".claude" / "skills", "Claude Code"),
+        ("opencode", home / ".config" / "opencode" / "skills", "OpenCode"),
+        ("codex", home / ".agents" / "skills", "Codex"),
     ):
+        if host not in ("all", client):
+            continue
         target.mkdir(parents=True, exist_ok=True)
         for name in RETIRED_SKILLS:
             _remove_managed(target, name, remover)
@@ -55,49 +58,39 @@ def _sync_skills(source: Path, home: Path, remover: Path) -> None:
             if skill_source.is_dir():
                 _remove_managed(target, name, remover)
                 _copy_tree(skill_source, target / name)
-                print(f"  [{label}] updated: /{name}")
+                if client == "codex":
+                    print(f"  [{label}] updated: ${name}")
+                else:
+                    print(f"  [{label}] updated: /{name}")
 
 
 def _install_codex_hooks(root: Path, home: Path) -> None:
+    registry_tools = runpy.run_path(str(Path(__file__).with_name("safe-managed-remove.py")))
+    profile = registry_tools["codex_profile"](home)
+    managed = {entry[2] for entry in CODEX_EVENTS}
     source_dir = root / ".codex" / "hooks"
-    names = ("user_prompt.py", "session_start.py", "session_end.py", "stop.py", "post_compact.py")
-    if not all((source_dir / name).is_file() for name in names):
-        print("  [Codex] skipped hooks: one or more sources were not found")
-        return
-    hook_dir = home / ".codex" / "hooks"
-    hook_dir.mkdir(parents=True, exist_ok=True)
-    installed = {name: hook_dir / f"sybermem_{name}" for name in names}
-    for name, target in installed.items():
-        shutil.copy2(source_dir / name, target)
-    # Shared observability helper the hooks import for fail-open journaling.
-    obs_source = source_dir / "_codex_observability.py"
-    if obs_source.is_file():
-        shutil.copy2(obs_source, hook_dir / "_codex_observability.py")
-
-    hooks_path = home / ".codex" / "hooks.json"
-    data: dict[str, object] = {}
-    if hooks_path.is_file():
-        try:
-            loaded = json.loads(hooks_path.read_text(encoding="utf-8-sig"))
-        except json.JSONDecodeError:
-            loaded = {}
-        if isinstance(loaded, dict):
-            data = loaded
-    raw_hooks = data.get("hooks")
-    hooks: dict[str, object] = raw_hooks if isinstance(raw_hooks, dict) else {}
-    data["hooks"] = hooks
-    for event, source_name, installed_name, status_message, context_limit in CODEX_EVENTS:
-        raw_handlers = hooks.get(event)
-        handlers = raw_handlers if isinstance(raw_handlers, list) else ([] if raw_handlers is None else [raw_handlers])
-        marker = installed_name
-        kept = [handler for handler in handlers if not (isinstance(handler, dict) and marker in str(handler.get("command", "")))]
-        managed: dict[str, object] = {"type": "command", "command": f'python "{installed[source_name]}"', "statusMessage": status_message}
+    hook_dir = profile / "hooks"
+    files = {source: name for _, source, name, _, _ in CODEX_EVENTS}
+    files["_codex_observability.py"] = "_codex_observability.py"
+    for source, filename in files.items():
+        if not (source_dir / source).is_file():
+            raise FileNotFoundError(f"Missing Codex hook source: {source}")
+        registry_tools["_assert_no_linked_ancestor"](hook_dir / filename)
+    replacements = {}
+    python = home / ".claude/sybermem/cli/venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    for event, _, filename, status_message, context_limit in CODEX_EVENTS:
+        argv = [str(python), str(hook_dir / filename)]
+        command = subprocess.list2cmdline(argv) if os.name == "nt" else shlex.join(argv)
+        handler = {"type": "command", "command": command, "statusMessage": status_message}
         if context_limit is not None:
-            managed["additionalContextLimit"] = context_limit
-        hooks[event] = [*kept, managed]
-    hooks_path.parent.mkdir(parents=True, exist_ok=True)
-    hooks_path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    print(f"  [Codex] updated hooks.json without removing unrelated hooks: {hooks_path}")
+            handler["additionalContextLimit"] = context_limit
+        replacements[event] = handler
+    data = registry_tools["codex_registry"](profile, managed, replacements)
+    hook_dir.mkdir(parents=True, exist_ok=True)
+    for source, filename in files.items():
+        shutil.copy2(source_dir / source, hook_dir / filename)
+    registry_tools["write_codex_registry"](profile, data)
+    print("  [Codex] Updated hooks.json. Review the five SyberMem events in /hooks before use.")
 
 
 def _install_runtime(root: Path, home: Path) -> None:
@@ -108,8 +101,8 @@ def _install_runtime(root: Path, home: Path) -> None:
     cli_dir = launcher_dir / "cli"
     cli_dir.mkdir(parents=True, exist_ok=True)
     venv = cli_dir / "venv"
-    python_exe = venv / ("Scripts" if os.name == "nt" else "bin") / "python"
-    pip_exe = venv / ("Scripts" if os.name == "nt" else "bin") / "pip"
+    python_exe = venv / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    pip_exe = venv / ("Scripts/pip.exe" if os.name == "nt" else "bin/pip")
     if not python_exe.is_file():
         subprocess.run([sys.executable, "-m", "venv", str(venv)], check=True)
     subprocess.run([str(python_exe), "-m", "pip", "install", "--upgrade", "pip"], check=True)
@@ -129,13 +122,25 @@ def _install_runtime(root: Path, home: Path) -> None:
         wrapper.chmod(0o755)
 
 
-def install_from_checkout(root: Path, opencode_major: str | None = None) -> None:
-    """Install a checkout into all supported user-level SyberMem locations."""
+def install_from_checkout(root: Path, opencode_major: str | None = None, *, host: str = "all") -> None:
+    """Refresh the shared runtime and selected user-level integrations."""
+    if host not in {"all", "claude", "codex", "opencode"}:
+        raise ValueError("Unknown installation host")
     home = Path.home()
     remover = root / "scripts" / "safe-managed-remove.py"
-    _sync_skills(root / "packages" / "claude-skills", home, remover)
-    _install_codex_hooks(root, home)
+    _sync_skills(root / "packages" / "claude-skills", home, remover, host)
     _install_runtime(root, home)
-    subprocess.run([sys.executable, str(root / "scripts" / "opencode-install.py"), "install", "--root", str(root), "--home", str(home), *(["--opencode-major", opencode_major] if opencode_major else [])], check=True)
-    print("  [Claude Code] Global hook runtime deployed; project settings NOT migrated. "
+    if host in ("all", "codex"):
+        _install_codex_hooks(root, home)
+    if host in ("all", "opencode"):
+        subprocess.run([sys.executable, str(root / "scripts" / "opencode-install.py"), "install", "--root", str(root), "--home", str(home), *(["--opencode-major", opencode_major] if opencode_major else [])], check=True)
+    print("  [SyberMem] Global hook runtime deployed; project settings NOT migrated. "
           "Run `sybermem project refresh` inside each project. Host acceptance remains unverified.")
+    if host != "all":
+        print(f'  Selected host: {host}. In the confirmed project root: sybermem project refresh --host {host} --root "." --format json')
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] != ["codex-hooks"]:
+        raise SystemExit("Expected codex-hooks")
+    _install_codex_hooks(Path(__file__).resolve().parents[1], Path.home())

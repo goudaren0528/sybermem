@@ -136,6 +136,10 @@ def apply_successor_guidance(rows: Sequence[MutableMapping[str, RetrievalValue]]
     by_id = {_row_text(row, 'record_id'): row for row in all_rows if _row_text(row, 'record_id')}
     _derive_superseded_by_from_supersedes(all_rows, by_id)
     for row in rows:
+        source = by_id.get(_row_text(row, 'record_id'), row)
+        if _row_text(source, 'superseded_by'):
+            row['lifecycle'] = 'superseded'
+            row['freshness'] = 'historical'
         successor_id = _successor_id(row, by_id)
         if successor_id:
             row['successor_record'] = successor_id
@@ -182,6 +186,8 @@ def _derive_superseded_by_from_supersedes(
                 continue
             if isinstance(target, MutableMapping):
                 target['superseded_by'] = source_id
+                target['lifecycle'] = 'superseded'
+                target['freshness'] = 'historical'
 
 
 def _successor_id(row: Mapping[str, RetrievalValue], by_id: Mapping[str, Mapping[str, RetrievalValue]]) -> str:

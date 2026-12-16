@@ -61,7 +61,7 @@ def test_uninstall_sh_preserves_unknown_files_and_cleans_all_skill_roots(tmp_pat
     result = subprocess.run(
         [shutil.which("bash") or "bash", str(ROOT / "scripts" / "uninstall.sh")],
         cwd=ROOT,
-        env={**os.environ, "HOME": str(tmp_path)},
+        env={**os.environ, "HOME": str(tmp_path), "CODEX_HOME": str(tmp_path / ".codex")},
         capture_output=True,
         text=True,
         check=False,

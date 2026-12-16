@@ -104,7 +104,7 @@ def parse_phase_index(root: Path) -> dict:
     content = phase_path.read_text(encoding="utf-8")
     status_match = re.search(r"^- status:\s*(.+)", content, re.MULTILINE)
     boundary_match = re.search(r"^- last_git_boundary:\s*(\S+)", content, re.MULTILINE)
-    phases = re.findall(r"### Phase: (.+)", content)
+    phases = re.findall(r"^### Phase: (.+)", content, re.MULTILINE)
 
     # Lifecycle-aware active phase selection: scan each phase block for an
     # `- lifecycle: active` marker and remember the last one. Falls back to

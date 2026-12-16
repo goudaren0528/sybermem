@@ -2,7 +2,15 @@
 
 ## Unreleased
 
+## 0.10.0 - 2026-12-16
+
+### Added
+- Choose a single client with `python scripts/update.py --host codex|claude|opencode` and select it during `sybermem project refresh --host ...`. A missing derived index is built from existing records.
+
 ### Fixed
+- Codex registers nested command hooks in the selected profile, discovers the uninstall skill and stays silent on empty recall. Hook payloads no longer echo prompts or prescribe a first reply line.
+- Claude project hooks migrate to `command` with `args`, run with the installed runtime and accept numeric scores. Project deactivation preserves unrelated handlers and pauses Codex hooks for that checkout.
+- Automatic recall follows superseding decisions while explicit search keeps historical records accessible.
 - Project refresh and deactivation preserve a shared `CLAUDE.md -> AGENTS.md` workspace without editing through the link.
 
 ### Changed

@@ -36,13 +36,13 @@ def _identity(hook: object, event: str) -> str | None:
     command = hook.get("command")
     if not isinstance(command, str):
         return None
-    if hook.get("type") == "exec":
+    if hook.get("type") in {"exec", "command"} and "args" in hook:
         args = hook.get("args")
         if not isinstance(args, list) or len(args) != 4 or not all(isinstance(a, str) for a in args):
             return None
         if Path(args[0]).name != "launch_hook.py" or args[2] != "--timeout-seconds":
             return None
-        if Path(args[0]).parent.as_posix().replace("\\", "/").lower() != contract.LAUNCHER_PATH.parent.as_posix().lower():
+        if Path(args[0]) != contract.LAUNCHER_PATH:
             return None
         return args[1] if args[1] in _EVENT[event] else None
     if hook.get("type") not in ("command", "sybermem-template"):
@@ -133,7 +133,7 @@ def _merge(current: JsonObject, template: JsonObject, enabled: bool, python: Pat
                     if enabled and (identity, matcher) not in found:
                         output.append(_enabled_hook(hook, identity, python, launcher))
                         found.add((identity, matcher))
-            if output:
+            if output or not group["hooks"]:
                 result_groups.append({**group, "hooks": output})
         if enabled:
             for group in defaults:
@@ -158,7 +158,7 @@ def _enabled_hook(hook: dict, identity: str, python: Path | None, launcher: Path
     assert python is not None and launcher is not None
     host = hook.get("timeout", contract.HOST_TIMEOUT_SECONDS)
     child = contract.safe_child_timeout(host)
-    return {**hook, "type": "exec", "command": str(python),
+    return {**hook, "type": "command", "command": str(python),
             "args": [str(launcher), identity, "--timeout-seconds", str(child)], "timeout": host}
 
 
@@ -271,3 +271,29 @@ def migrate_settings_file(root: Path, template_text: str, *, version: tuple[int,
 
 def merge_settings_file(root: Path, template_text: str) -> bool:
     return migrate_settings_file(root, template_text) == "enabled"
+
+
+def deactivate_settings_file(path: Path) -> bool:
+    _guard(path)
+    if not path.is_file():
+        return False
+    original = json.loads(path.read_text(encoding="utf-8-sig"))
+    if not isinstance(original, dict):
+        raise ValueError("Invalid Claude settings")
+    data = dict(original)
+    if isinstance(original.get("env"), dict) and "SYBERMEM_RECORD_MODE" in original["env"]:
+        data["env"] = dict(original["env"])
+        data["env"].pop("SYBERMEM_RECORD_MODE")
+        if not data["env"]:
+            data.pop("env")
+    if _all_managed(original):
+        data = _merge(data, {}, False)
+        for event in _EVENT:
+            if data["hooks"].get(event) == [] and original["hooks"].get(event):
+                data["hooks"].pop(event)
+        if not data["hooks"]:
+            data.pop("hooks")
+    if data == original:
+        return False
+    _atomic(path, (json.dumps(data, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
+    return True

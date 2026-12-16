@@ -3,7 +3,10 @@
 import json
 import os
 from pathlib import Path
+import shlex
+import shutil
 import subprocess
+import sys
 import tempfile
 import venv
 
@@ -12,7 +15,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def check_install(base: Path) -> None:
-    environment = base / "venv"
+    home = base / "isolated home"
+    environment = home / ".claude/sybermem/cli/venv"
     venv.create(environment, with_pip=True)
     binaries = environment / ("Scripts" if os.name == "nt" else "bin")
     python = binaries / ("python.exe" if os.name == "nt" else "python")
@@ -21,9 +25,10 @@ def check_install(base: Path) -> None:
         [python, "-m", "pip", "install", ROOT / "packages/core", ROOT / "packages/cli"],
         cwd=base, check=True,
     )
-    home = base / "home"
-    home.mkdir()
-    env = {**os.environ, "HOME": str(home), "USERPROFILE": str(home), "SYBERMEM_HOME": str(home / ".sybermem")}
+    env = {key: value for key, value in os.environ.items() if not key.upper().startswith("GIT_")}
+    env.update(HOME=str(home), USERPROFILE=str(home), SYBERMEM_HOME=str(home / ".sybermem"),
+               CODEX_HOME=str(home / "codex profile"), CLAUDE_CONFIG_DIR=str(home / ".claude"),
+               PYTHONUTF8="1", SYBERMEM_NO_REMOTE_CHECK="1")
     env.pop("PYTHONPATH", None)
     subprocess.run([cli, "--help"], cwd=base, env=env, check=True)
     command = [cli, "resume", "--format", "json"]
@@ -45,6 +50,67 @@ def check_install(base: Path) -> None:
     if checkpoint["project"]["project_id"] != "prj_smoke" or checkpoint["progress"][0]["record_id"] != "decision-001":
         raise RuntimeError("Installed CLI did not resume the fixture decision")
     print("OK: installed CLI, missing-project diagnostic and decision resume")
+    check_hooks(project, home, env, cli, python)
+    subprocess.run([cli, "uninstall", "--scope", "project", "--format", "json"], cwd=project, env=env, check=True)
+    if not json.loads(subprocess.check_output(command, cwd=project, env=env))["progress"]:
+        raise RuntimeError("Project deactivation made history unavailable")
+    if os.name == "nt":
+        uninstall = [sys.executable, home / ".claude/sybermem/safe-managed-remove.py", "uninstall", "--home", home,
+                     "--manifest", home / ".claude/sybermem/managed-install.json"]
+    else:
+        uninstall = [cli, "uninstall", "--scope", "global", "--yes", "--format", "json"]
+    subprocess.run(uninstall, cwd=project, env=env, check=True)
+    profile = Path(env["CODEX_HOME"])
+    if cli.exists() or json.loads((profile / "hooks.json").read_bytes())["hooks"] or not any(decisions.glob("*.md")):
+        raise RuntimeError("Uninstall did not preserve history and remove managed components")
+    print("OK: deactivation, manual history and global uninstall")
+
+
+def check_hooks(project: Path, home: Path, env: dict[str, str], cli: Path, python: Path) -> None:
+    profile = Path(env["CODEX_HOME"])
+    subprocess.run(["git", "init", "-q"], cwd=project, env=env, check=True)
+    subprocess.run([sys.executable, ROOT / "scripts/_install_common.py", "codex-hooks"], cwd=project, env=env, check=True)
+    subprocess.run([sys.executable, ROOT / "scripts/claude-runtime-deploy.py", "--root", ROOT, "--home", home],
+                   cwd=project, env=env, check=True)
+    template = "sybermem-init-project"
+    shutil.copytree(ROOT / "packages/claude-skills" / template, home / ".agents/skills" / template)
+    command = [cli, "project", "refresh", "--host", "codex", "--root", project, "--format", "json"]
+    for expected in ("updated", "fresh"):
+        report = json.loads(subprocess.check_output(command, cwd=project, env=env))
+        if report["overall"] != expected or (project / ".claude/settings.json").exists():
+            raise RuntimeError("Unexpected host-specific project refresh result")
+    subprocess.run([cli, "project", "index", "check"], cwd=project, env=env, check=True)
+    hooks = json.loads((profile / "hooks.json").read_bytes())["hooks"]
+    if set(hooks) != {"UserPromptSubmit", "SessionStart", "SessionEnd", "Stop", "PostCompact"}:
+        raise RuntimeError("Missing Codex events")
+    registered = hooks["UserPromptSubmit"][0]["hooks"][0]["command"]
+    codex = [str(python), str(profile / "hooks/sybermem_user_prompt.py")]
+    if registered != (subprocess.list2cmdline(codex) if os.name == "nt" else shlex.join(codex)):
+        raise RuntimeError("Invalid Codex command")
+    claude = [sys.executable, str(home / ".claude/sybermem/launch_hook.py"), "user_prompt"]
+    successor = project / ".sybermem/decisions/2026-01-02-002-cache.md"
+    successor.write_text(
+        "---\ntype: decision\nrecord_id: decision-002\ndate: 2026-01-02\nsupersedes: decision-001\n"
+        "title: 商品缓存刷新\ntopics: [商品缓存, catalog]\nkey_conclusion: 商品缓存刷新使用版本号\n---\nVersioned reads.\n",
+        encoding="utf-8",
+    )
+    nested = project / "src"
+    nested.mkdir()
+    for hook in (codex, claude):
+        for query in ("请解释商品缓存刷新为什么使用版本号", "decision-001", "unrelated travel itinerary"):
+            raw = subprocess.check_output(hook, input=json.dumps({"prompt": query}).encode(), cwd=nested, env=env, timeout=12)
+            if query.startswith("unrelated"):
+                if raw:
+                    raise RuntimeError("Unexpected context on an unrelated prompt")
+                continue
+            context = json.loads(raw)["hookSpecificOutput"]["additionalContext"]
+            if "decision-002" not in context or "版本号" not in context or "回复的第一行" in context or "请解释" in context:
+                raise RuntimeError("Installed prompt hook returned incorrect context")
+    for journal in (".recall-debug.jsonl", ".memory-usage.jsonl"):
+        text = (project / ".sybermem" / journal).read_text(encoding="utf-8")
+        if "请解释" in text or "unrelated travel itinerary" in text:
+            raise RuntimeError("Raw prompt appeared in a journal")
+    print("OK: independent setup and installed Codex/Claude handlers, including supersession and abstention")
 
 
 if __name__ == "__main__":
