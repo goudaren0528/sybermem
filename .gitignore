@@ -9,12 +9,8 @@ dist/
 *.egg-info/
 *.backup
 
-# The repo's own root CLAUDE.md / AGENTS.md are local runtime config from
-# dogfooding this tool, not product docs. SyberMem no longer injects a session
-# protocol into them. Root-anchored so the user-facing templates under
-# packages/**/project-files/ and skills/**/project-files/ stay tracked.
-/CLAUDE.md
-/AGENTS.md
+AGENTS.override.md
+CLAUDE.local.md
 
 # Internal development artifacts, not part of the distributed package:
 #  - docs/ holds superpowers plans/specs/BACKLOG, internal audits, improvement
@@ -24,7 +20,9 @@ dist/
 #  - the repo's own .claude/settings.json is this checkout's local dev hook wiring
 #    (machine-specific absolute paths); the user-facing template lives under
 #    packages/**/project-files/.claude/settings.json.
-/docs/
+/docs/*
+!/docs/feature_map.md
+!/docs/ROADMAP.md
 /superpowers-skill-design-analysis.md
 /.claude/settings.json
 

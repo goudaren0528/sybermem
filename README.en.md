@@ -2,6 +2,8 @@
 
 # SyberMem
 
+[Roadmap](docs/ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Report an issue](https://github.com/goudaren0528/sybermem/issues/new/choose) · [CI](https://github.com/goudaren0528/sybermem/actions/workflows/ci.yml)
+
 SyberMem is a project engineering-memory system for AI coding workflows. It stores context, decisions, rationale, and phase conclusions as local Markdown so the next session does not have to rebuild project history from scratch.
 
 ## Why It Exists
@@ -172,12 +174,12 @@ SyberMem has two execution paths with different reliability properties:
 
 ## Platform Support
 
-All three hosts can record, recall, and resume; **OpenCode is the most complete** — per-prompt recall, habit injection, and injection observability are all automatic and native.
+The table describes implemented integrations, not guaranteed automatic loading in every client version. Script-installed hooks in 0.9.0 have known compatibility issues with Claude Code 2.1.348 and Codex CLI 0.172.0. See the [host verification plan](docs/ROADMAP.md#b1-restore-claude-code-and-codex-retain-opencode). Installation alone is not evidence of automatic recall.
 
 | Platform | Automation | Integration |
 |---|---|---|
 | **OpenCode** | Most complete: automatic per-prompt recall + habit injection + injection observability | native TypeScript plugin (`chat.message` / `system.transform` seams) + skills |
-| **Claude Code** | Full: session-start context + per-prompt reminders | plugin metadata + `SessionStart` / `UserPromptSubmit` / `Stop` hooks + skills |
+| **Claude Code** | Session-start context + per-prompt reminders (verify host loading) | plugin metadata + `SessionStart` / `UserPromptSubmit` / `Stop` hooks + skills |
 | **Codex** | Bounded: startup context + per-prompt recall/reminders + metadata-only observability | `~/.agents/skills` + `SessionStart` / `UserPromptSubmit` / `SessionEnd` / `Stop` / `PostCompact` hooks (no hidden automation) |
 
 All three share the same records, CLI/Core, and `.sybermem/` data; the difference is only the depth of injection automation. Per-host hook details and the full capability matrix live in the [Feature Map](docs/feature_map.md), [`.opencode/INSTALL.md`](.opencode/INSTALL.md), and [`.codex/INSTALL.md`](.codex/INSTALL.md).
@@ -232,7 +234,7 @@ It creates or refreshes:
 - `.sybermem/hooks/`
 - `.claude/settings.json`
 
-If a project already has custom `.claude/settings.json` content, SyberMem patches only recognized managed entries and does not overwrite unrelated hooks, env, or instructions. SyberMem no longer injects into `CLAUDE.md` / `AGENTS.md`; init/update removes any legacy SyberMem protocol block left by older versions (deleting the whole file when it is purely SyberMem-managed, otherwise stripping only the block and preserving user content).
+If a project already has custom `.claude/settings.json` content, SyberMem patches only recognized managed entries and does not overwrite unrelated hooks, env, or instructions. Initialization and updates remove legacy protocol blocks while preserving user content. When the root `CLAUDE.md` is a relative symlink to the regular file `AGENTS.md` with that exact target, refresh and deactivation process only the source and preserve both files. Other instruction symlinks are unsupported.
 
 ## Daily Usage
 

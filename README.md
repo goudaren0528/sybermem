@@ -2,6 +2,8 @@
 
 # SyberMem
 
+[路线图](docs/ROADMAP.md) · [贡献指南](CONTRIBUTING.md) · [反馈问题](https://github.com/goudaren0528/sybermem/issues/new/choose) · [CI](https://github.com/goudaren0528/sybermem/actions/workflows/ci.yml)
+
 SyberMem 是面向 AI 编程工作流的项目工程记忆系统。它把一次工作的背景、决策、原因和阶段结论沉淀为本地 Markdown，让下一次会话不必从零重建上下文。
 
 ## 为什么需要它
@@ -173,12 +175,12 @@ SyberMem 有两类执行路径，可靠性不同：
 
 ## 平台支持
 
-三个宿主都能记录、召回、resume；**OpenCode 集成最完整**——逐-prompt 召回、习惯提醒、注入可观测性全部自动、原生。
+下表描述已实现的接入路径，不保证每个客户端版本都能自动加载。0.9.0 在 Claude Code 2.1.348 和 Codex CLI 0.172.0 上存在已复现的脚本安装兼容性问题。请先查看[宿主验证与修复计划](docs/ROADMAP.md#b1-restore-claude-code-and-codex-retain-opencode)，不要把安装成功当作自动召回生效。
 
 | 平台 | 自动化程度 | 接入方式 |
 |---|---|---|
 | **OpenCode** | 最完整：逐-prompt 自动召回 + 习惯注入 + 注入可观测性 | 原生 TypeScript plugin（`chat.message` / `system.transform` 等 seam）+ skills |
-| **Claude Code** | 完整：会话启动上下文 + 逐-prompt 提醒 | plugin metadata + `SessionStart` / `UserPromptSubmit` / `Stop` hooks + skills |
+| **Claude Code** | 会话启动上下文 + 逐-prompt 提醒（需验证宿主加载） | plugin metadata + `SessionStart` / `UserPromptSubmit` / `Stop` hooks + skills |
 | **Codex** | 有界：启动上下文 + 逐-prompt 召回/提醒 + metadata-only 可观测性 | `~/.agents/skills` + `SessionStart` / `UserPromptSubmit` / `SessionEnd` / `Stop` / `PostCompact` hooks（无隐藏自动化） |
 
 三平台共享同一套 records、CLI/Core 与 `.sybermem/` 数据，差异只在「注入自动化」的深度。逐宿主的 hook 细节与完整功能矩阵见 [Feature Map](docs/feature_map.md)、[`.opencode/INSTALL.md`](.opencode/INSTALL.md) 与 [`.codex/INSTALL.md`](.codex/INSTALL.md)。
@@ -233,7 +235,7 @@ SyberMem 有两类执行路径，可靠性不同：
 - `.sybermem/hooks/`
 - `.claude/settings.json`
 
-如果项目已有自定义 `.claude/settings.json`，SyberMem 只会补丁可识别的受管项，不覆盖无关 hooks、env 或说明。SyberMem 不再向 `CLAUDE.md` / `AGENTS.md` 注入内容；init/update 会移除旧版本遗留的 SyberMem 协议块（若文件仅含该块则删除整个文件，否则只移除块并保留用户内容）。
+如果项目已有自定义 `.claude/settings.json`，SyberMem 只会补丁可识别的受管项，不覆盖无关 hooks、env 或说明。初始化和更新会清理旧版协议块，保留用户内容。若 `CLAUDE.md` 是指向同目录普通文件 `AGENTS.md` 的相对软链接（目标为 `AGENTS.md`），刷新和停用只处理源文件，并保留链接和源文件；其他指引文件软链接不受支持。
 
 ## 日常使用
 
