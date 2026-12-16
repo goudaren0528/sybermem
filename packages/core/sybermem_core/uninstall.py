@@ -3,6 +3,8 @@ from __future__ import annotations
 from pathlib import Path
 import json
 
+from .project import shared_agent_instructions
+
 
 def remove_sybermem_protocol_block(text: str) -> str:
     start = "<!-- SYBERMEM_SESSION_PROTOCOL:START -->"
@@ -38,6 +40,7 @@ def deactivate_project_sybermem(root: Path) -> dict[str, object]:
     sybermem_dir = root / ".sybermem"
     if not sybermem_dir.is_dir():
         raise ValueError(f"No .sybermem directory found at {root}")
+    shared_instructions = shared_agent_instructions(root)
 
     # 2) Remove SyberMem hook/env entries from .claude/settings.json (non-destructive)
     settings_path = root / ".claude" / "settings.json"
@@ -62,7 +65,7 @@ def deactivate_project_sybermem(root: Path) -> dict[str, object]:
         changed.append(str(settings_path).replace('\\', '/'))
 
     # 3) Remove protocol block from CLAUDE.md / AGENTS.md (non-destructive)
-    for name in ["CLAUDE.md", "AGENTS.md"]:
+    for name in (["AGENTS.md"] if shared_instructions else ["CLAUDE.md", "AGENTS.md"]):
         p = root / name
         if p.is_file():
             original = p.read_text(encoding="utf-8")

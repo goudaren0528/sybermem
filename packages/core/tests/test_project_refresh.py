@@ -11,6 +11,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from sybermem_core.project_refresh import refresh_project
+from sybermem_core.uninstall import deactivate_project_sybermem
 from sybermem_core import claude_hook_contract
 
 
@@ -381,6 +382,54 @@ def test_failed_claude_migration_never_stamps_new_or_existing_project(tmp_path: 
         assert "sybermem_version:" in (project / ".sybermem" / "project.yaml").read_text()
         assert refresh_project(project, template_roots=(template_root,))["overall"] == "fresh"
         monkeypatch.setattr(claude_hook_contract, "probe_claude_version", lambda: (2, 1, 138))
+
+
+def link_instruction(link: Path, target: str) -> None:
+    try:
+        link.symlink_to(target)
+    except (OSError, NotImplementedError) as exc:
+        pytest.skip(f"symlink creation unavailable: {exc}")
+
+
+@pytest.mark.parametrize("guidance", ["# Project rules\n", ""])
+def test_shared_agent_instructions_survive_refresh_and_deactivation(tmp_path: Path, guidance: str) -> None:
+    root = tmp_path / "project"
+    root.mkdir()
+    templates = tmp_path / "templates"
+    seed_templates(templates)
+    agents = root / "AGENTS.md"
+    claude = root / "CLAUDE.md"
+    legacy = "<!-- SYBERMEM_SESSION_PROTOCOL:START -->\nold\n<!-- SYBERMEM_SESSION_PROTOCOL:END -->\n"
+    agents.write_text(guidance + legacy, encoding="utf-8")
+    link_instruction(claude, "AGENTS.md")
+
+    assert refresh_project(root, (templates,))["overall"] == "updated"
+    assert agents.read_text(encoding="utf-8").strip() == guidance.strip()
+    assert refresh_project(root, (templates,))["overall"] == "fresh"
+    agents.write_text(guidance + legacy, encoding="utf-8")
+    report = deactivate_project_sybermem(root)
+    assert claude.as_posix() not in report["changed_files"]
+    assert agents.as_posix() in report["changed_files"]
+    assert claude.readlink() == Path("AGENTS.md")
+    assert claude.read_text(encoding="utf-8").strip() == guidance.strip()
+
+
+@pytest.mark.parametrize("chain", [False, True])
+def test_instruction_cleanup_rejects_other_links(tmp_path: Path, chain: bool) -> None:
+    root = tmp_path / "project"
+    (root / ".sybermem").mkdir(parents=True)
+    outside = tmp_path / "outside.md"
+    content = "<!-- SYBERMEM_SESSION_PROTOCOL:START -->private<!-- SYBERMEM_SESSION_PROTOCOL:END -->"
+    outside.write_text(content, encoding="utf-8")
+    if chain:
+        link_instruction(root / "AGENTS.md", "../outside.md")
+    link_instruction(root / "CLAUDE.md", "AGENTS.md" if chain else "../outside.md")
+
+    with pytest.raises(ValueError, match="symlink"):
+        refresh_project(root, template_roots=())
+    with pytest.raises(ValueError, match="symlink"):
+        deactivate_project_sybermem(root)
+    assert outside.read_text(encoding="utf-8") == content
 
 
 def test_refresh_project_rejects_managed_symlink_targets(tmp_path: Path) -> None:

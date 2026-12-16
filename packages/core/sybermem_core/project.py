@@ -1,7 +1,20 @@
 from __future__ import annotations
 
+import os
 from pathlib import Path
 from .identity import derive_slug, generate_project_id, render_project_yaml
+
+
+def shared_agent_instructions(root: Path) -> bool:
+    agents = root / "AGENTS.md"
+    claude = root / "CLAUDE.md"
+    if agents.is_symlink():
+        raise ValueError(f"managed path is a symlink: {agents}")
+    if not claude.is_symlink():
+        return False
+    if os.readlink(claude) != "AGENTS.md" or not agents.is_file():
+        raise ValueError(f"managed path is a symlink: {claude}")
+    return True
 
 
 def resolve_project_root(start: Path | None = None) -> Path | None:
