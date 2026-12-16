@@ -1,51 +1,40 @@
 # SyberMem roadmap
 
-**Goal:** record an engineering decision in one agent, continue in another, and retrieve the current rationale with a link to the original record. Unrelated work should remain quiet.
+**Goal:** save a decision in one coding tool and recover the current rationale and original record in another. Unrelated work should stay quiet.
 
-This is a sequence of acceptance milestones, not a release calendar. See the
-[feature map](feature_map.md) for implementation details and [contribution guide](../CONTRIBUTING.md) for proposing a change.
+The sequence below describes planned capabilities, not release dates. For what works today, see [host support](../README.en.md#host-support) and the [CLI reference](../packages/cli/README.md).
 
-## A — Open-source foundation
+## Next: reliable handoffs between Claude Code and Codex
 
-Share one repository guide across agents. Make bug reports reproducible, pull requests reviewable and CI runnable from a clean checkout. Preserve user instructions when refreshing a project with `CLAUDE.md -> AGENTS.md`.
+- Install either client independently without changing unrelated settings. Make it clear when hooks are missing, awaiting trust or ready to use.
+- Ask for a decision in a fresh session and get its reason, source and any newer decision that replaces it. Support both directions and preserve the existing OpenCode workflow.
+- Keep unrelated prompts silent. Never require a status line in the assistant's answer.
 
-**Exit:** a contributor can run the documented checks locally. A GitHub PR demonstrates the required metadata, tests, generated-file consistency and isolated installation; a failing job fails `CI gate`. Enabling branch rules is a separate maintainer action.
+We will distinguish explicit lookups from automatic delivery and document the client versions tested for each.
 
-## B — Reliable host integrations and new adapters
+## More coding tools
 
-### B1. Restore Claude Code and Codex, retain OpenCode
+These clients are candidates, **not currently verified integrations**. A client may support explicit lookups without supporting automatic recall.
 
-In 0.9.0 isolation tests, Claude Code 2.1.348 ignored generated `exec` hook types, and Codex CLI 0.172.0 discovered none of the five script-installed flat handlers. These results are specific to the tested versions and paths. Plugin discovery, CLI installation and actual execution are distinct.
+| Client | First use case to verify |
+|---|---|
+| Pi | Retrieve a project decision in a new session through a supported extension or tool. |
+| Gemini CLI | Discover the integration and read a decision created outside Gemini. |
+| Antigravity | Query the active project's history without mixing in a sibling project. |
+| DeepSeek Harness | Confirm the target runtime and use its documented extension interface to retrieve a record. |
 
-- Make each host independently installable. Preserve unrelated configuration across repeated setup, upgrade and removal. Surface missing prerequisites and trust prompts explicitly.
-- Share one structured response for retrieval, current guidance and abstention. Keep host adapters responsible for delivery, not for deciding which record is current.
-- Test both directions: save a decision, start a fresh session in the other host, find its source, supersede it, and ask again. Verify that a true miss produces no extra output.
+## Search quality and speed
 
-### B2. Expand one host at a time
+An exact title, ID or file path should beat generic keyword overlap. Search should handle short Chinese queries and mixed-language records, reflect uncommitted updates and distinguish current decisions from superseded ones.
 
-| Candidate | First investigation | Evidence required before claiming support |
-|---|---|---|
-| Pi | Identify the target distribution and supported extension events. | A versioned extension or explicit tool can recall a shared fixture in a new session. |
-| Gemini CLI | Audit the existing extension manifest and available lifecycle events. | The CLI discovers the packaged integration and reads a decision created outside Gemini. |
-| Antigravity | Verify the target client, official tool interfaces and workspace boundaries. | An isolated project can query its own history without crossing into a sibling project. |
-| DeepSeek Harness | Confirm the exact runtime, supported versions and documented extension contract. | A reproducible adapter test demonstrates supported operations without assuming another client's hooks. |
+We plan to publish examples and measurements: how often a relevant record appears in the top three, how often unrelated records are shown, and p95 latency at 1,000 and 3,000 records.
 
-Use the smallest documented interface per host. Where only explicit tools are available, label that tier **manual**. Report automatic context delivery only after a host-native event test. A model provider is not a host integration.
+## Everyday use and interoperability
 
-**Exit per adapter:** document supported versions, install, discovery, trust, positive and negative recall, update and removal. Report unsupported lifecycle events and unverified platforms explicitly. No common score hides missing capabilities.
+Focus on three actions: **resume, remember, find**. Show a short answer first, expand the source on request and let users confirm or correct durable records. Explore optional read-only MCP access for clients without native hooks.
 
-## C — Retrieval quality and speed
+## Later: local review and stable releases
 
-Prioritize exact titles, IDs, paths and bilingual queries. Evaluate Chinese workspace search, supersession, uncommitted updates and false matches. Reuse query results and index reverse links before adding dependencies. Benchmark cold and warm paths, broad and narrow matches, and misses separately.
+Explore a local view of stale summaries, conflicting decisions and proposed records. Provide versioned releases and a tested rollback path while keeping Markdown readable without SyberMem.
 
-**Exit:** publish a reproducible labeled fixture set, Recall@3, false-delivery rate, stale-only results and p95 latency at 1,000 and 3,000 records. No superseded record should be presented alone as current guidance.
-
-## D — Everyday workflow and interoperability
-
-Lead with **resume, remember, find**. Offer brief source-backed hints, explicit confirmation for durable writes and a correction path. Evaluate a read-only MCP adapter for clients that cannot use native lifecycle hooks. Keep Markdown canonical and indexes rebuildable.
-
-**Exit:** a new user can complete a cross-host handoff without learning maintenance commands, configuring a background service or uploading project history.
-
-## E — Review and release readiness
-
-Consider a local review surface for stale summaries, competing decisions and suggested memories only after the workflow is reliable. Establish versioned release artifacts and a tested rollback path before promising stable compatibility.
+Have a workflow we should consider? See [how to contribute](../CONTRIBUTING.md).
