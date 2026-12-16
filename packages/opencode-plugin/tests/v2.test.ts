@@ -1,5 +1,6 @@
-import { test, expect, beforeEach, afterEach } from "bun:test"
+import { test, expect, beforeEach, afterEach, spyOn } from "bun:test"
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { setupSyberMemV2 } from "../src/v2"
 import { getSessionActivity } from "../src/session_activity"
@@ -10,13 +11,18 @@ import bundled from "../sybermem"
 // suite hermetic: no background network, no dependence on the developer's real
 // ~/.claude/sybermem. Tests that specifically exercise the remote path re-enable it.
 const V2_ENV_KEYS = ["USERPROFILE", "HOME", "SYBERMEM_NO_REMOTE_CHECK"] as const
+const tempRoot = tmpdir()
+let restoreFetch: () => void
 let v2SavedEnv: Record<string, string | undefined>
 beforeEach(() => {
+  const offline = spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 503 }))
+  restoreFetch = () => offline.mockRestore()
   v2SavedEnv = {}
   for (const key of V2_ENV_KEYS) v2SavedEnv[key] = process.env[key]
   process.env.SYBERMEM_NO_REMOTE_CHECK = "1"
 })
 afterEach(() => {
+  restoreFetch()
   for (const key of V2_ENV_KEYS) {
     if (v2SavedEnv[key] === undefined) delete process.env[key]
     else process.env[key] = v2SavedEnv[key]
@@ -31,10 +37,10 @@ test("V2 entrypoint is a stable default definition", () => {
 })
 
 test("V2 feedback epochs are stable within setup and distinct across setups", async () => {
-  const root = mkdtempSync(join(process.env.TEMP!, "sybermem-v2-epoch-"))
+  const root = mkdtempSync(join(tempRoot, "sybermem-v2-epoch-"))
   // Neutral home: no installed VERSION marker, so no version hint leaks into the
   // status snapshot regardless of the developer's real ~/.claude/sybermem.
-  const home = mkdtempSync(join(process.env.TEMP!, "sybermem-v2-epoch-home-"))
+  const home = mkdtempSync(join(tempRoot, "sybermem-v2-epoch-home-"))
   process.env.USERPROFILE = home
   process.env.HOME = home
   mkdirSync(join(root, ".sybermem"))
@@ -67,7 +73,7 @@ test("V2 feedback epochs are stable within setup and distinct across setups", as
 })
 
 test("V2 admitted prompt, startup, continuation, compaction, tool evidence, idle and cleanup", async () => {
-  const root = mkdtempSync(join(process.env.TEMP!, "sybermem-v2-fixture-"))
+  const root = mkdtempSync(join(tempRoot, "sybermem-v2-fixture-"))
   mkdirSync(join(root, ".sybermem"))
   writeFileSync(join(root, ".sybermem", "project.yaml"), "slug: fixture\n")
   const hooks = new Map<string, Function>()
@@ -192,7 +198,7 @@ test("V2 admitted prompt, startup, continuation, compaction, tool evidence, idle
 })
 
 test.each([["source", setupSyberMemV2], ["bundle", bundled.setup]] as const)("V2 %s rejected admission cannot capture intent or recall; persisted text wins", async (_name, setup) => {
-  const root = mkdtempSync(join(process.env.TEMP!, "sybermem-v2-admission-"))
+  const root = mkdtempSync(join(tempRoot, "sybermem-v2-admission-"))
   mkdirSync(join(root, ".sybermem"))
   writeFileSync(join(root, ".sybermem", "project.yaml"), "slug: fixture\n")
   const hooks = new Map<string, Function>()
@@ -224,7 +230,7 @@ test.each([["source", setupSyberMemV2], ["bundle", bundled.setup]] as const)("V2
 })
 
 test("V2 no-project is a true no-op", async () => {
-  const root = mkdtempSync(join(process.env.TEMP!, "sybermem-no-project-"))
+  const root = mkdtempSync(join(tempRoot, "sybermem-no-project-"))
   try {
     const cleanup = await setupSyberMemV2({ location: { directory: "C:\\" } } as any, (() => { throw new Error("must not execute") }) as any)
     await cleanup()
@@ -233,7 +239,7 @@ test("V2 no-project is a true no-op", async () => {
 })
 
 test("V2 partial setup failure disposes every acquired registration", async () => {
-  const root = mkdtempSync(join(process.env.TEMP!, "sybermem-v2-cleanup-"))
+  const root = mkdtempSync(join(tempRoot, "sybermem-v2-cleanup-"))
   mkdirSync(join(root, ".sybermem"))
   writeFileSync(join(root, ".sybermem", "project.yaml"), "slug: fixture\n")
   const disposed: string[] = []
@@ -248,7 +254,7 @@ test("V2 partial setup failure disposes every acquired registration", async () =
 })
 
 test("V2 reads persisted text parts, preserves message structure and isolates synchronous disposal", async () => {
-  const root = mkdtempSync(join(process.env.TEMP!, "sybermem-v2-parts-"))
+  const root = mkdtempSync(join(tempRoot, "sybermem-v2-parts-"))
   mkdirSync(join(root, ".sybermem"))
   writeFileSync(join(root, ".sybermem", "project.yaml"), "slug: fixture\n")
   const hooks = new Map<string, Function>()
@@ -288,7 +294,7 @@ test("V2 reads persisted text parts, preserves message structure and isolates sy
 })
 
 test("V2 cleanup while startup is in flight cannot resurrect state or inject", async () => {
-  const root = mkdtempSync(join(process.env.TEMP!, "sybermem-v2-flight-"))
+  const root = mkdtempSync(join(tempRoot, "sybermem-v2-flight-"))
   mkdirSync(join(root, ".sybermem"))
   writeFileSync(join(root, ".sybermem", "project.yaml"), "slug: fixture\n")
   const hooks = new Map<string, Function>()
@@ -321,7 +327,7 @@ test("V2 cleanup while startup is in flight cannot resurrect state or inject", a
 })
 
 test("V2 serializes same-message waiters and snapshots m1 before interleaved m2", async () => {
-  const root = mkdtempSync(join(process.env.TEMP!, "sybermem-v2-serialized-"))
+  const root = mkdtempSync(join(tempRoot, "sybermem-v2-serialized-"))
   mkdirSync(join(root, ".sybermem"))
   writeFileSync(join(root, ".sybermem", "project.yaml"), "slug: fixture\n")
   const hooks = new Map<string, Function>()
@@ -378,7 +384,7 @@ test("V2 serializes same-message waiters and snapshots m1 before interleaved m2"
 })
 
 test("V2 cleanup releases context waiters while first callback is blocked", async () => {
-  const root = mkdtempSync(join(process.env.TEMP!, "sybermem-v2-waiters-"))
+  const root = mkdtempSync(join(tempRoot, "sybermem-v2-waiters-"))
   mkdirSync(join(root, ".sybermem"))
   writeFileSync(join(root, ".sybermem", "project.yaml"), "slug: fixture\n")
   const hooks = new Map<string, Function>()
@@ -415,7 +421,7 @@ test("V2 cleanup releases context waiters while first callback is blocked", asyn
 })
 
 test("V2 failed context callback releases the session queue for a waiting retry", async () => {
-  const root = mkdtempSync(join(process.env.TEMP!, "sybermem-v2-failure-"))
+  const root = mkdtempSync(join(tempRoot, "sybermem-v2-failure-"))
   mkdirSync(join(root, ".sybermem"))
   writeFileSync(join(root, ".sybermem", "project.yaml"), "slug: fixture\n")
   const hooks = new Map<string, Function>()
@@ -493,7 +499,7 @@ function v2Harness(root: string, options: V2HarnessOptions = {}) {
 }
 
 function v2Fixture(prefix: string): { root: string; cleanup: () => void } {
-  const root = mkdtempSync(join(process.env.TEMP!, prefix))
+  const root = mkdtempSync(join(tempRoot, prefix))
   mkdirSync(join(root, ".sybermem"))
   writeFileSync(join(root, ".sybermem", "project.yaml"), "slug: fixture\n")
   return { root, cleanup: () => rmSync(root, { recursive: true, force: true }) }
@@ -605,7 +611,7 @@ test("V2 without an RPC channel still injects and stays a no-op for notices", as
 })
 
 test("V2 keeps the remote-outdated notice distinct from the local project-refresh notice", async () => {
-  const home = mkdtempSync(join(process.env.TEMP!, "sybermem-v2-remote-home-"))
+  const home = mkdtempSync(join(tempRoot, "sybermem-v2-remote-home-"))
   const { root, cleanup: dropRoot } = v2Fixture("sybermem-v2-remote-")
   try {
     process.env.USERPROFILE = home
@@ -635,7 +641,7 @@ test("V2 keeps the remote-outdated notice distinct from the local project-refres
 // ---------------------------------------------------------------------------
 
 function v2RemoteHome(installed: string, remote: string | null): string {
-  const home = mkdtempSync(join(process.env.TEMP!, "sybermem-v2-vhome-"))
+  const home = mkdtempSync(join(tempRoot, "sybermem-v2-vhome-"))
   process.env.USERPROFILE = home
   process.env.HOME = home
   delete process.env.SYBERMEM_NO_REMOTE_CHECK
@@ -727,7 +733,7 @@ test("V2 status omits the remote hint when remote checks are disabled", async ()
 })
 
 test("V2 status scopes version hints to the owning session and omits the field when none apply", async () => {
-  const root = mkdtempSync(join(process.env.TEMP!, "sybermem-v2-status-scope-"))
+  const root = mkdtempSync(join(tempRoot, "sybermem-v2-status-scope-"))
   const home = v2RemoteHome("0.1.0", null)
   mkdirSync(join(root, ".sybermem"))
   v2ProjectStamp(root, "0.0.1")
@@ -757,7 +763,7 @@ test("V2 status scopes version hints to the owning session and omits the field w
 })
 
 test("V2 cleanup retires version hints and serves no snapshot from a disposed instance", async () => {
-  const root = mkdtempSync(join(process.env.TEMP!, "sybermem-v2-status-cleanup-"))
+  const root = mkdtempSync(join(tempRoot, "sybermem-v2-status-cleanup-"))
   const home = v2RemoteHome("0.1.0", null)
   mkdirSync(join(root, ".sybermem"))
   v2ProjectStamp(root, "0.0.1")
@@ -833,7 +839,7 @@ test("V2 session.deleted releases per-session version state so the next turn re-
 
 test("V2 status advertises protocolVersion 2 even when it carries no version hints", async () => {
   const { root, cleanup: dropRoot } = v2Fixture("sybermem-v2-protocol-")
-  const home = mkdtempSync(join(process.env.TEMP!, "sybermem-v2-protocol-home-"))
+  const home = mkdtempSync(join(tempRoot, "sybermem-v2-protocol-home-"))
   process.env.USERPROFILE = home
   process.env.HOME = home
   try {

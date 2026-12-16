@@ -7,7 +7,7 @@ import tempfile
 from pathlib import Path
 from typing import Final, TypedDict
 
-from .project import ensure_project_yaml
+from .project import ensure_project_yaml, shared_agent_instructions
 from .project_refresh_settings import migrate_settings_file
 from .claude_hook_health import check_managed_claude_hooks
 from . import claude_hook_contract
@@ -97,6 +97,7 @@ def discover_template_roots() -> tuple[Path, ...]:
 def refresh_project(root: Path, template_roots: tuple[Path, ...] | None = None,
                     *, git_env: dict[str, str] | None = None) -> ProjectRefreshReport:
     resolved_root = root.resolve()
+    shared_instructions = shared_agent_instructions(resolved_root)
     roots = template_roots if template_roots is not None else discover_template_roots()
     templates = _load_templates(roots)
     files: dict[str, FileRefresh] = {}
@@ -130,7 +131,10 @@ def refresh_project(root: Path, template_roots: tuple[Path, ...] | None = None,
     # If it carries user content outside the block, strip just the block and
     # preserve the rest. Files without a block are left untouched.
     for name in INSTRUCTION_FILES:
-        outcome = _remove_instruction_protocol(resolved_root, name)
+        if shared_instructions and name == "CLAUDE.md":
+            files[name] = {"status": "fresh"}
+            continue
+        outcome = _remove_instruction_protocol(resolved_root, name, preserve_file=shared_instructions)
         files[name] = outcome
         _collect_actions(outcome, actions_needed, actions_applied, actions_skipped)
 
@@ -377,7 +381,7 @@ def _git_worktree_available(root: Path, *, git_env: dict[str, str] | None = None
     return result.returncode == 0 and result.stdout.strip().lower() == "true"
 
 
-def _remove_instruction_protocol(root: Path, rel_path: str) -> FileRefresh:
+def _remove_instruction_protocol(root: Path, rel_path: str, *, preserve_file: bool = False) -> FileRefresh:
     """Remove a legacy SyberMem protocol block from an instruction file.
 
     - No file / no block: leave untouched (fresh).
@@ -394,7 +398,7 @@ def _remove_instruction_protocol(root: Path, rel_path: str) -> FileRefresh:
         return {"status": "fresh"}
 
     stripped = PROTOCOL_BLOCK_RE.sub("", current_text).strip()
-    if _is_sybermem_only_instruction(stripped):
+    if not preserve_file and _is_sybermem_only_instruction(stripped):
         backup = _backup_file(target)
         target.unlink()
         return {

@@ -1,36 +1,60 @@
 # Contributing to SyberMem
 
-Thanks for your interest in improving SyberMem. This guide covers the repo-specific
-workflows you need to know before opening a PR.
+Start with the [roadmap](docs/ROADMAP.md) and [open issues](https://github.com/goudaren0528/sybermem/issues).
+Small fixes and documentation improvements can go straight to a PR. For a new host,
+public API or storage migration, discuss the proposal first. Follow the
+[code of conduct](CODE_OF_CONDUCT.md). Report security concerns [privately](SECURITY.md).
+
+## Issues
+
+Use public issues for reproducible bugs, feature proposals and decisions that need community input.
+An issue number is not required for a PR. Keep local plans and maintenance checklists out of issues and commits.
+Search open and closed issues before [opening a report](https://github.com/goudaren0528/sybermem/issues/new/choose).
+Use one issue per problem. Reports in English or Chinese are welcome.
+
+- **Bug:** include the host and version, installation method, OS, SyberMem version or commit, minimal steps, expected result and actual result. Identify fresh installs versus upgrades.
+- **Feature:** explain the blocked workflow, proposed behavior and testable acceptance criteria. For a new host, link its public integration documentation if available.
+- Use synthetic data. Never paste a real conversation, memory store, full settings, tokens or private repository paths. When information is missing, ask for a minimal reproduction rather than assuming a cause.
 
 ## Development setup
 
-```bash
-# Editable installs for local development
-pip install -e packages/core
-pip install -e packages/cli
+Use Python 3.10+ in an activated virtual environment, Git, and the exact Bun version in
+[.bun-version](.bun-version). Run from the repository root. Development does not require
+a live AI account or running a global installer.
 
-# Run the test suites
+```bash
+python -m pip install -e packages/core -e packages/cli pytest build
+python scripts/check-plugin-package.py
 pytest packages/core packages/cli
+pytest scripts -rs
 ```
 
-Python 3.10+ is required.
+Run the package check before tests or in a clean checkout. It rejects Python caches
+in distribution paths, including `packages/core/.pytest_cache`. If iterating locally,
+use `python -B -m pytest -p no:cacheprovider` with the relevant test paths.
+To run one regression, for example:
+
+```bash
+pytest packages/core/tests/test_project_refresh.py::test_shared_agent_instructions_survive_refresh_and_deactivation -q
+```
+
+For agent-assisted work, [AGENTS.md](AGENTS.md) is the shared repository guide.
+`CLAUDE.md` is a relative symlink to it. On checkouts without symlink support,
+read `AGENTS.md` directly instead of maintaining a second copy. Keep local rules in
+`AGENTS.override.md` or `CLAUDE.local.md`, not in the shared guide.
 
 ## Supported platforms
 
-- **Fully supported (runtime + validation):** Claude Code, OpenCode.
-- **Codex partial runtime + skills:** Codex installs user-level skills to
-  `~/.agents/skills` and bounded `SessionStart` / `UserPromptSubmit` / `Stop` /
-  `PostCompact` hooks to
-  `~/.codex/hooks/` for startup context, prompt-time recall, User Habit Memory
-  reminders, record-intent capture, loop-safe Stop nudges, and compact re-seed
-  markers. Package checks verify skill discoverability and hook distribution.
-  Codex hidden auto-resume, prompt/agent handler runtimes, `.codex/config.toml`,
-  broad background automation, and direct compaction prompt injection remain
-  unsupported.
-- **Metadata only (entry manifests, not fully wired runtimes):** Gemini, Cursor,
-  Kimi. When touching these, keep their manifests consistent but do not claim full
-  runtime support.
+See the [feature map](docs/feature_map.md) for implementation details and the
+[roadmap](docs/ROADMAP.md) for known gaps. OpenCode has a TypeScript plugin.
+Claude Code and Codex have skills and lifecycle integrations, but version-specific
+loader behavior must be checked in the actual host. A manifest alone does not
+demonstrate runtime support for Gemini CLI, Cursor or Kimi.
+
+Use disposable projects and isolated homes for installer and hook tests. Report
+the host version, what it discovered, whether the user trusted the hook, and what
+the hook delivered as separate observations. Do not auto-trust hooks or infer model
+adoption from an emitted packet. An untested host is **unverified**, not passing.
 
 ## Skills are synced, not hand-edited in two places
 
@@ -41,17 +65,25 @@ tree is a generated mirror used by the plugin.
 - Run `python scripts/sync-plugin-skills.py` to regenerate `skills/`.
 - Never hand-edit `skills/` directly — it will be overwritten.
 
-## Hooks have three synchronized copies
+## Hook templates and generated bundles
 
-The prompt/stop hooks live in three authoritative locations that MUST stay
-byte-identical:
+Edit Claude project hook templates in
+`packages/claude-skills/sybermem-init-project/project-files/.sybermem/hooks/` and
+sync the skill mirror. The checkout's `.sybermem/` is local runtime state, not a
+third source. Dedicated Codex hooks live in `.codex/hooks/`. Hook failures must
+not block normal work; test both a meaningful hit and a miss.
 
-- `.sybermem/hooks/` (current project runtime)
-- `packages/claude-skills/sybermem-init-project/project-files/.sybermem/hooks/`
-- `skills/sybermem-init-project/project-files/.sybermem/hooks/`
+Edit OpenCode sources under `packages/opencode-plugin/src/`, not the generated
+bundles. Run `bun test tests` from `packages/opencode-plugin/`. Regenerate affected
+bundles from the repository root:
 
-When you change a hook, update all three. Hooks must **fail open** (never raise,
-never block a prompt).
+```bash
+bun scripts/build-opencode-plugin.mjs
+bun scripts/build-opencode-plugin.mjs --v1
+bun scripts/build-opencode-plugin.mjs --tui
+bun scripts/build-opencode-plugin.mjs --package
+bun scripts/build-opencode-plugin.mjs --package --tui
+```
 
 ## Versioning is single-sourced
 
@@ -67,15 +99,17 @@ python scripts/sync-version.py
 
 ## Before opening a PR
 
-Run the package integrity check (must print `OK`):
+Run the relevant development checks above. For packaging changes, also run:
 
 ```bash
-python scripts/check-plugin-package.py
+python -m build packages/core
+python -m build packages/cli
+python scripts/smoke_install.py
 ```
 
 Also ensure:
 
-- `pytest packages/core packages/cli` is green.
+- The package checker prints `OK`. It runs native Claude manifest validation only when that CLI is available.
 - No cache artifacts committed (`__pycache__`, `.pytest_cache`, `dist/`).
 - If you changed skills, you ran `sync-plugin-skills.py`.
 - If you bumped the version, you ran `sync-version.py`.
@@ -99,8 +133,22 @@ python scripts/check-plugin-package.py
 - In PRs, merge the canonical record files first, then rebuild the derived project index with `sybermem project index build` or verify it with `sybermem project index check`.
 - Do not hand-edit `.sybermem/INDEX.md` as part of the normal record workflow.
 
-## Commit and PR style
+## Pull requests
 
-- Keep changes focused and minimal.
-- Match the existing code style and CLI patterns.
-- Describe user-visible behavior changes clearly in the PR.
+Fork the repository, use a focused branch and target `main`. Keep each change
+reviewable. Use an English conventional title for PRs and commits, for example
+`fix(codex): preserve user hooks during upgrades` or `docs: clarify project setup`.
+Accepted types: `build`, `chore`, `ci`, `docs`, `feat`, `fix`, `perf`, `refactor`,
+`revert`, `style`, `test`. A lowercase scope and a breaking-change `!` are optional.
+
+Keep the three required headings from the [PR template](.github/pull_request_template.md):
+
+- **Summary:** describe the problem, changed behavior and affected hosts. Use `Closes #123` only when the PR fully resolves that verified issue on the default branch; otherwise use `Refs #123` or omit it.
+- **Verification:** list exact commands and results. State what was skipped or not run and why. Include a regression test for behavior changes.
+- **Risks and rollback:** explain impact on existing installations, stored data and recovery. For docs-only work, a short explanation is enough.
+
+CI checks the title and nonempty sections, not the truth of a claim. Maintainers
+review the evidence and any outstanding failures. The [workflow](.github/workflows/ci.yml)
+also runs the Python matrix, script suites, Bun tests, package checks, builds and
+fresh-install tests. `CI gate` summarizes all jobs and is the check to require in
+branch rules. Fork workflows may need maintainer approval before they run.

@@ -1,0 +1,40 @@
+# SyberMem roadmap
+
+**Goal:** save a decision in one coding tool and recover the current rationale and original record in another. Unrelated work should stay quiet.
+
+The sequence below describes planned capabilities, not release dates. For what works today, see [host support](../README.en.md#host-support) and the [CLI reference](../packages/cli/README.md).
+
+## Next: reliable handoffs between Claude Code and Codex
+
+- Install either client independently without changing unrelated settings. Make it clear when hooks are missing, awaiting trust or ready to use.
+- Ask for a decision in a fresh session and get its reason, source and any newer decision that replaces it. Support both directions and preserve the existing OpenCode workflow.
+- Keep unrelated prompts silent. Never require a status line in the assistant's answer.
+
+We will distinguish explicit lookups from automatic delivery and document the client versions tested for each.
+
+## More coding tools
+
+These clients are candidates, **not currently verified integrations**. A client may support explicit lookups without supporting automatic recall.
+
+| Client | First use case to verify |
+|---|---|
+| Pi | Retrieve a project decision in a new session through a supported extension or tool. |
+| Gemini CLI | Discover the integration and read a decision created outside Gemini. |
+| Antigravity | Query the active project's history without mixing in a sibling project. |
+| DeepSeek Harness | Confirm the target runtime and use its documented extension interface to retrieve a record. |
+
+## Search quality and speed
+
+An exact title, ID or file path should beat generic keyword overlap. Search should handle short Chinese queries and mixed-language records, reflect uncommitted updates and distinguish current decisions from superseded ones.
+
+We plan to publish examples and measurements: how often a relevant record appears in the top three, how often unrelated records are shown, and p95 latency at 1,000 and 3,000 records.
+
+## Everyday use and interoperability
+
+Focus on three actions: **resume, remember, find**. Show a short answer first, expand the source on request and let users confirm or correct durable records. Explore optional read-only MCP access for clients without native hooks.
+
+## Later: local review and stable releases
+
+Explore a local view of stale summaries, conflicting decisions and proposed records. Provide versioned releases and a tested rollback path while keeping Markdown readable without SyberMem.
+
+Have a workflow we should consider? See [how to contribute](../CONTRIBUTING.md).

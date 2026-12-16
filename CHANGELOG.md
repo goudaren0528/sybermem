@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Fixed
+- Project refresh and deactivation preserve a shared `CLAUDE.md -> AGENTS.md` workspace without editing through the link.
+
+### Changed
+- Added contributor guidance, structured issue and PR requirements, and a CI gate covering distribution scripts, Bun tests and fresh CLI installations.
+
 ## 0.9.0 - 2026-09-30
 
 ### Added

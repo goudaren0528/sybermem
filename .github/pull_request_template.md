@@ -1,17 +1,20 @@
+<!-- Title example: fix(codex): preserve user hooks during upgrades. Keep the three required headings. -->
+
 ## Summary
 
-<!-- What does this PR change and why? -->
+<!-- What problem does this solve? Describe before/after behavior and affected hosts. Link a real issue if relevant. -->
+
+## Verification
+
+<!-- List commands and results, including skipped checks and why. For integrations, distinguish installation, discovery and live delivery. Redact private data. -->
+
+## Risks and rollback
+
+<!-- Note compatibility, user files or migrations affected and how to revert. For a docs-only change, explain why no migration is needed. -->
 
 ## Checklist
 
-- [ ] `pytest packages/core packages/cli` is green
-- [ ] `python scripts/check-plugin-package.py` prints `OK`
-- [ ] If I changed skills, I edited `packages/claude-skills/` and ran `python scripts/sync-plugin-skills.py`
-- [ ] If I changed a hook, all 3 authoritative copies are in sync and the hook fails open
-- [ ] If I bumped the version, I edited `VERSION` and ran `python scripts/sync-version.py`
-- [ ] Dual-language docs (`README.md` / `README.en.md`) are in sync for user-facing changes
-- [ ] No cache artifacts committed (`__pycache__`, `.pytest_cache`, `dist/`)
-
-## Notes
-
-<!-- Anything reviewers should know: risks, follow-ups, deferred items. -->
+- [ ] I read CONTRIBUTING.md and checked the relevant suites.
+- [ ] I updated both READMEs for user-visible changes, if applicable.
+- [ ] I regenerated affected skills, versions or bundles from source, if applicable.
+- [ ] The diff contains no private records, local configuration or cache artifacts.
