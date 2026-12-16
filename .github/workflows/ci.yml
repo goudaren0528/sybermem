@@ -4,6 +4,19 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+  merge_group:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONDONTWRITEBYTECODE: "1"
+  PYTHONUTF8: "1"
 
 jobs:
   test:
@@ -15,16 +28,14 @@ jobs:
         os: [ubuntu-latest, windows-latest, macos-latest]
         python-version: ["3.10", "3.12"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: ${{ matrix.python-version }}
       - name: Install packages
-        run: |
-          python -m pip install --upgrade pip
-          pip install -e packages/core
-          pip install -e packages/cli
-          pip install pytest
+        run: python -m pip install -e packages/core -e packages/cli pytest
       - name: Run tests
         run: pytest packages/core packages/cli
 
@@ -32,14 +43,14 @@ jobs:
     name: build distributions
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.12"
       - name: Install build tooling
-        run: |
-          python -m pip install --upgrade pip
-          pip install build
+        run: python -m pip install build
       - name: Build distributions
         run: |
           python -m build packages/core
@@ -49,52 +60,64 @@ jobs:
     name: package integrity
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
         with:
           bun-version-file: .bun-version
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.12"
-      - name: Version single-source is consistent
+      - name: Verify pull request title and description
+        if: github.event_name == 'pull_request'
+        run: python scripts/check_pr.py
+      - name: Check shared agent instructions
+        run: |
+          test -f AGENTS.md
+          test "$(readlink CLAUDE.md)" = AGENTS.md
+      - name: Check versions and skill mirror for drift
         run: |
           python scripts/sync-version.py
-          git diff --exit-code -- '**/pyproject.toml' '*-plugin/*.json' '.claude-plugin/*.json' gemini-extension.json
-      - name: Skill mirror is in sync (no drift)
-        run: |
           python scripts/sync-plugin-skills.py
-          git diff --exit-code -- skills/
+          git diff --exit-code
+          test -z "$(git ls-files --others --exclude-standard -- skills/)"
       - name: Plugin package integrity check
         run: python scripts/check-plugin-package.py
-      - name: Isolated OpenCode V1/V2 install regression
-        run: python -m unittest scripts/test_opencode_install.py -v
-      - name: OpenCode build reproducibility regression
-        run: python -m unittest scripts/test_opencode_build.py -v
+      - name: OpenCode plugin tests
+        working-directory: packages/opencode-plugin
+        run: bun test tests
 
   install-smoke:
-    name: install smoke (${{ matrix.os }})
+    name: distribution and install (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, windows-latest, macos-latest]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.12"
-      - name: Install into a fresh venv (Unix)
-        if: runner.os != 'Windows'
-        run: |
-          python -m venv /tmp/sm-venv
-          /tmp/sm-venv/bin/pip install --upgrade pip
-          /tmp/sm-venv/bin/pip install ./packages/core ./packages/cli
-          /tmp/sm-venv/bin/sybermem --help || true
-          /tmp/sm-venv/bin/sybermem resume --format json || true
-      - name: Install into a fresh venv (Windows)
-        if: runner.os == 'Windows'
-        run: |
-          python -m venv $env:TEMP\sm-venv
-          & "$env:TEMP\sm-venv\Scripts\pip.exe" install --upgrade pip
-          & "$env:TEMP\sm-venv\Scripts\pip.exe" install ./packages/core ./packages/cli
-          & "$env:TEMP\sm-venv\Scripts\sybermem.exe" --help
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: .bun-version
+      - run: python -m pip install pytest
+      - name: Run distribution and launcher tests
+        run: pytest scripts -rs
+      - name: Verify the installed CLI in a fresh environment
+        run: python scripts/smoke_install.py
+
+  gate:
+    name: CI gate
+    if: always()
+    needs: [test, build, package, install-smoke]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every job to succeed
+        env:
+          ALL_PASSED: ${{ !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && !contains(needs.*.result, 'skipped') }}
+        run: test "$ALL_PASSED" = true
