@@ -6,6 +6,7 @@ Used by init-project fast-path to skip unnecessary work.
 """
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import re
@@ -180,7 +181,7 @@ def _managed(hook: object, event: str, contract: object | None) -> str | None:
     """Recognize only SyberMem-owned entries, never classify arbitrary third-party hooks."""
     if not isinstance(hook, dict) or not isinstance(hook.get("command"), str):
         return None
-    if hook.get("type") == "exec":
+    if hook.get("type") in {"exec", "command"} and "args" in hook:
         args = hook.get("args")
         if (not isinstance(args, list) or len(args) != 4 or
                 not all(isinstance(a, str) for a in args) or
@@ -192,9 +193,7 @@ def _managed(hook: object, event: str, contract: object | None) -> str | None:
                             Path.home() / ".claude" / "sybermem" / "launch_hook.py")
         launcher = Path(args[0])
         return args[1] if (args[1] in HOOK_TARGETS[event] and
-                          launcher.name == "launch_hook.py" and
-                          launcher.parent.as_posix().replace("\\", "/").lower() ==
-                          managed_launcher.parent.as_posix().lower()) else None
+                          launcher == managed_launcher) else None
     if hook.get("type") not in ("command", "sybermem-template"):
         return None
     import shlex
@@ -260,7 +259,7 @@ def check_settings_json(root: Path) -> dict:
             for hook in group["hooks"]:
                 identity = _managed(hook, event, contract)
                 if identity is None:
-                    if (isinstance(hook, dict) and hook.get("type") == "exec" and
+                    if (isinstance(hook, dict) and hook.get("type") in {"exec", "command"} and
                             isinstance(hook.get("args"), list) and len(hook["args"]) == 4 and
                             all(isinstance(arg, str) for arg in hook["args"]) and
                             hook["args"][1] in targets and hook["args"][2] == "--timeout-seconds" and
@@ -272,7 +271,7 @@ def check_settings_json(root: Path) -> dict:
                         )
                     continue  # third-party hook: never inspect or modify it
                 present.add(identity)
-                if hook.get("type") != "exec":
+                if hook.get("type") != "command" or not hook.get("args"):
                     errors.append(f"{event}/{identity}: relative or legacy managed hook; run `sybermem project refresh`.")
                     continue
                 command = Path(hook["command"])
@@ -542,7 +541,7 @@ def generate_actions(files: dict) -> list[str]:
         actions.append(error)
     if sj.get("status") == "missing":
         actions.append("create .claude/settings.json from template")
-    else:
+    elif sj.get("status") != "not_configured":
         if not sj.get("has_session_start_hook"):
             if sj.get("has_relative_session_start_hook"):
                 actions.append("migrate SessionStart hook to the global launcher path in .claude/settings.json (replace the relative .sybermem/hooks/session_start_context.py command; preserve other hooks)")
@@ -637,7 +636,7 @@ def generate_actions(files: dict) -> list[str]:
     return actions
 
 
-def main(*, read_only: bool = False) -> int:
+def main(*, read_only: bool = False, host: str = "auto") -> int:
     root = resolve_sybermem_root()
     if root is None:
         print(json.dumps({"root": None, "overall": "not_initialized", "files": {}, "capabilities": {}, "actions_needed": []}))
@@ -647,7 +646,10 @@ def main(*, read_only: bool = False) -> int:
     # This ensures the health check always knows about the latest managed-file requirements,
     # even when the project was initialized with an older version of SyberMem.
     me = Path(__file__).resolve()
-    for project_files in (() if read_only else GLOBAL_TEMPLATE_PROJECT_FILES):
+    sources = GLOBAL_TEMPLATE_PROJECT_FILES
+    if host != "auto":
+        sources = (sources[("claude", "opencode", "codex").index(host)],)
+    for project_files in (() if read_only else sources):
         skill_base = project_files / ".sybermem" / "hooks"
         template_health = skill_base / "check_project_health.py"
         if template_health.is_file():
@@ -655,15 +657,15 @@ def main(*, read_only: bool = False) -> int:
             my_text = me.read_text(encoding="utf-8")
             if template_text != my_text:
                 me.write_text(template_text, encoding="utf-8")
-                import sys
-                result = subprocess.run([sys.executable, str(me)], cwd=Path.cwd())
+                result = subprocess.run([sys.executable, str(me), *sys.argv[1:]], cwd=Path.cwd())
                 raise SystemExit(result.returncode)
             break
 
     files: dict = {}
     files["CLAUDE.md"] = check_instruction_file(root, "CLAUDE.md", "")
     files["AGENTS.md"] = check_instruction_file(root, "AGENTS.md", "")
-    files[".claude/settings.json"] = check_settings_json(root)
+    check_claude = host == "claude" or (host == "auto" and (root / ".claude/settings.json").is_file())
+    files[".claude/settings.json"] = check_settings_json(root) if check_claude else {"status": "not_configured"}
     files[".sybermem/hooks/record_change_on_stop.py"] = check_stop_hook(root)
     files[".sybermem/hooks/session_start_context.py"] = check_session_start_hook(root)
     files[".sybermem/hooks/task_recall.py"] = check_task_recall_hook(root)
@@ -692,8 +694,9 @@ def main(*, read_only: bool = False) -> int:
 
     # Determine overall status
     if all(
-        f.get("status") in ("fresh", "present")
-        for f in files.values()
+        entry.get("status") in ("fresh", "present", "not_configured")
+        or (name in {"AGENTS.md", "CLAUDE.md"} and entry.get("status") == "missing")
+        for name, entry in files.items()
     ):
         overall = "fresh"
     else:
@@ -704,8 +707,8 @@ def main(*, read_only: bool = False) -> int:
         "digest": files[".sybermem/digests/"]["status"] == "present",
         "theme_digest": files[".sybermem/theme-digests/"]["status"] == "present",
         "analysis": files[".sybermem/analysis/phase-index.md"]["status"] != "missing",
-        "auto_record_hook": files[".sybermem/hooks/record_change_on_stop.py"]["status"] != "missing",
-        "session_start_hook": files[".sybermem/hooks/session_start_context.py"]["status"] != "missing",
+        "auto_record_hook": bool(files[".claude/settings.json"].get("has_stop_hook")),
+        "session_start_hook": bool(files[".claude/settings.json"].get("has_session_start_hook")),
     }
 
     actions = generate_actions(files) if overall == "needs_update" else []
@@ -723,6 +726,8 @@ def main(*, read_only: bool = False) -> int:
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 2 or (len(sys.argv) == 2 and sys.argv[1] != "--read-only"):
-        raise SystemExit("usage: check_project_health.py [--read-only]")
-    raise SystemExit(main(read_only="--read-only" in sys.argv))
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--read-only", action="store_true")
+    parser.add_argument("--host", choices=("auto", "claude", "codex", "opencode"), default="auto")
+    options = parser.parse_args()
+    raise SystemExit(main(read_only=options.read_only, host=options.host))

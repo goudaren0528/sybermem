@@ -119,7 +119,7 @@ class ClaudeRuntimeDistribution(unittest.TestCase):
                 self.assertIn(name, manifest["runtime_files"])
                 self.assertTrue((runtime / name).is_file(), name)
             (runtime / "third_party.py").write_text("untouched")
-            with unittest.mock.patch.object(remover, "_remove_fixed_plugin"):
+            with unittest.mock.patch.object(remover, "_remove_fixed_plugin"), unittest.mock.patch.dict(os.environ, CODEX_HOME=str(home / ".codex")):
                 remover.uninstall(home, runtime / "managed-install.json")
             self.assertEqual((runtime / "third_party.py").read_text(), "untouched")
             for name in ("launch_hook.py", *IDS):

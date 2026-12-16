@@ -569,7 +569,10 @@ def cmd_project_refresh(args: argparse.Namespace) -> int:
         return 1
 
     try:
-        report = refresh_project(root, git_env=git_env) if args.root is not None else refresh_project(root)
+        options = {"git_env": git_env} if args.root is not None else {}
+        if args.host != "auto":
+            options["host"] = args.host
+        report = refresh_project(root, **options)
     except ValueError as exc:
         print(str(exc), file=sys.stderr)
         return 1
@@ -742,6 +745,8 @@ def main() -> int:
     refresh_cmd = project_sub.add_parser("refresh")
     refresh_cmd.add_argument("--format", choices=["text", "json"], default="text")
     refresh_cmd.add_argument("--root", help="Exact existing directory to refresh (not an ancestor search starting point).")
+    refresh_cmd.add_argument("--host", choices=("auto", "claude", "codex", "opencode"), default="auto",
+                             help="Only configure Claude settings for claude or a detected Claude installation in auto mode.")
     refresh_cmd.set_defaults(func=cmd_project_refresh)
 
     record_files_cmd = project_sub.add_parser("record-files")

@@ -11,10 +11,9 @@ distributed package on `main` can never drift from the source or the version:
        empty "## Unreleased" on top
     5. scripts/check-plugin-package.py  -> consistency guard (version + bundle)
 
-Distribution model note: SyberMem ships via `archive/main.zip` (no git tags / no
-GitHub Releases). "Publishing" is therefore: run this script, then commit and push
-the resulting VERSION bump to `main`. The remote-version signal reads
-`main/VERSION`, so pushing is what makes users see the new version.
+Installers read `archive/main.zip` and the update signal reads `main/VERSION`.
+Merging a release pull request updates this channel independently of a tagged
+GitHub Release. Publish versioned assets from the verified merge commit.
 
 Usage:
     python scripts/release.py X.Y.Z            # perform the release chain
@@ -162,9 +161,9 @@ def main() -> int:
         if args.dry_run:
             _log("dry-run complete; no files changed.")
         else:
-            _log("release prepared. Next: review the diff, then commit and push to main:")
-            _log(f'    git add -A && git commit -m "release: v{args.version}" && git push')
-            _log("pushing VERSION to main is what publishes the release (remote-version signal reads main/VERSION).")
+            _log("Release prepared locally. Review the diff and open a pull request against main.")
+            _log("Wait for CI gate before merging. Verify main/VERSION and archive/main.zip after merge.")
+            _log(f"Publish v{args.version} assets from the verified merge commit.")
         return 0
     except ReleaseError as e:
         print(f"[release] ERROR: {e}", file=sys.stderr)

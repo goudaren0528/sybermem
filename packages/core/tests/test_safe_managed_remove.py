@@ -13,6 +13,11 @@ ROOT = Path(__file__).resolve().parents[3]
 POSIX_FD = os.name != "nt" and hasattr(os, "O_DIRECTORY")
 
 
+@pytest.fixture(autouse=True)
+def isolate_codex_home(monkeypatch):
+    monkeypatch.delenv("CODEX_HOME", raising=False)
+
+
 def _module():
     path = ROOT / "scripts" / "safe-managed-remove.py"
     spec = importlib.util.spec_from_file_location("safe_managed_remove", path)

@@ -1,4 +1,4 @@
-﻿---
+---
 name: sybermem-uninstall
 description: Use when uninstalling, removing, disabling, deactivating, or cleaning SyberMem. Routes ambiguous natural-language requests by asking whether the user wants project-level deactivation or global removal.
 ---

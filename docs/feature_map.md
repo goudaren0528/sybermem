@@ -182,9 +182,9 @@ nudges a semantic `trigger_reason`; and an edit-aware recall relevance feedback 
 | Session-start project context | Partial runtime | `.codex/hooks/session_start.py` registered under `SessionStart` | Emits shared `sybermem context session --format markdown` only when available, prefixed with `## SyberMem Codex Startup`; fail-open, bounded, and recorded in `.sybermem/.memory-usage.jsonl` as startup lane metadata. |
 | Habit prompt reminder | Partial runtime | `.codex/hooks/user_prompt.py` registered under `UserPromptSubmit` | Composed with recall in one `hookSpecificOutput.additionalContext` packet, prefixed with `## SyberMem Codex Context` when anything is injected; only bounded `## User Habit Reminder` output qualifies. Injection counts are recorded in `.memory-usage.jsonl`. |
 | Session-start constitution | Partial runtime | `.codex/hooks/session_start.py` -> `sybermem norms list --scope global` | Appends the bounded active-global-norm constitution to `additionalContext`; fail-open + timeout-bounded. |
-| Prompt-time scoped norms | Partial runtime | `UserPromptSubmit` -> `sybermem norms list --scope scoped --context <prompt>` | Appends a `## Relevant Project Norms` section for scope-matched non-global norms. |
+| Prompt-time scoped norms | Partial runtime | `UserPromptSubmit` -> `sybermem context hook` (JSON stdin) | Appends a `## Relevant Project Norms` section for scope-matched non-global norms. |
 | Digest-backlog heads-up | Partial runtime | `.codex/hooks/session_start.py` -> `sybermem digest status --format json` | Appends a bounded "N records not covered by any digest" line when >=5 records are uncovered. |
-| Project memory prompt recall | Partial runtime | `UserPromptSubmit` -> `sybermem context recall --query <prompt>` | Uses shared high-signal recall gate and `⭐`/`💡` markers inside the recall section; qualifying packets start with a SyberMem Codex summary marker that includes lane counts and injected IDs. Inject/abstain metadata is recorded in `.recall-debug.jsonl`; abstentions emit no context. |
+| Project memory prompt recall | Partial runtime | `UserPromptSubmit` -> `sybermem context hook` (JSON stdin) | Uses shared high-signal recall gate and `⭐`/`💡` markers inside the recall section; qualifying packets start with a SyberMem Codex summary marker that includes lane counts and injected IDs. Inject/abstain metadata is recorded in `.recall-debug.jsonl`; abstentions emit no context. |
 | Record-intent capture | Partial runtime | `UserPromptSubmit` -> Core `classify_record_intent` | Writes only bounded classifier metadata to `.sybermem/.record-intent.json`; raw prompt text is not persisted. |
 | Stop nudge | Partial runtime | `.codex/hooks/stop.py` registered under `Stop` | Emits a bounded `/sybermem-record` continuation nudge only once per changed-file fingerprint and returns nothing when `stop_hook_active` is true. |
 | Compact re-seed | Partial approximation | `.codex/hooks/post_compact.py` registered under `PostCompact` plus `SessionStart` source `compact` | `PostCompact` writes `.sybermem/.codex-compact-marker.json` only; later `SessionStart` re-seeds normal session context. No direct compaction prompt injection. |
@@ -202,9 +202,8 @@ Current Codex docs and source expose command hooks for `SessionStart`,
 `hookSpecificOutput.additionalContext`, which is the supported seam SyberMem uses
 for startup context, prompt-time recall, scoped norms, and habit reminders. The
 managed Codex hooks add model-visible SyberMem markers inside that same
-`additionalContext` payload; prompt-time markers include lane counts, injected
-IDs, and a restate instruction for Desktop perceptibility. Installers also use
-Codex `statusMessage` for a hard visible status line, while dynamic
+`additionalContext` payload. Empty responses stay silent and do not force a reply prefix.
+Installers use `statusMessage` for host progress, while dynamic
 `systemMessage` counts remain best-effort because some Desktop builds swallow
 hook warnings. SyberMem does not claim a Codex TUI toast API or install default
 Windows desktop notifications. SyberMem uses `Stop` only for bounded record
@@ -222,7 +221,7 @@ Next Codex candidates, in priority order:
 2. Consider `PostToolUse` feedback only for narrowly scoped memory hygiene, after
    verifying current Codex additionalContext support for that event in the target
    release.
-3. Keep installer management on `~/.codex/hooks.json`; do not create or require
+3. Keep installer management on `$CODEX_HOME/hooks.json` (default `~/.codex/hooks.json`); do not create or require
    `.codex/config.toml` unless there is a deliberate future decision.
 
 ## Explicit Unsupported Claims

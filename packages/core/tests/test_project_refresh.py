@@ -17,6 +17,7 @@ from sybermem_core import claude_hook_contract
 
 @pytest.fixture(autouse=True)
 def isolated_claude_runtime(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("SYBERMEM_HOME", str(tmp_path / "user-state"))
     launcher = tmp_path / ".claude" / "sybermem" / "launch_hook.py"
     launcher.parent.mkdir(parents=True, exist_ok=True)
     launcher.touch()
@@ -264,7 +265,7 @@ def test_refresh_project_creates_missing_claude_settings_from_template(tmp_path:
     assert [hook["args"][1] for hook in hooks] == [
         "user_prompt", "session_start_context", "record_change_on_stop", "recall_outcome_on_stop"
     ]
-    assert all(hook["type"] == "exec" and Path(hook["command"]).is_absolute()
+    assert all(hook["type"] == "command" and Path(hook["command"]).is_absolute()
                and Path(hook["args"][0]) == claude_hook_contract.LAUNCHER_PATH for hook in hooks)
     assert all(hook["args"][2:] == ["--timeout-seconds", "20"] for hook in hooks)
     assert report["files"][".claude/settings.json"]["status"] == "created"
@@ -329,7 +330,7 @@ def test_refresh_project_surgically_merges_custom_claude_settings(tmp_path: Path
     assert stop_commands[0] == "python custom_stop.py"
     assert stop_commands[1:] == [str(claude_hook_contract.executable_python())] * 2
     assert [hook["args"][1] for group in settings["hooks"]["Stop"] for hook in group["hooks"]
-            if hook["type"] == "exec"] == ["record_change_on_stop", "recall_outcome_on_stop"]
+            if hook["type"] == "command" and hook.get("args")] == ["record_change_on_stop", "recall_outcome_on_stop"]
     assert report["files"][".claude/settings.json"]["status"] == "updated"
     assert "merge .claude/settings.json from template" in report["actions_applied"]
 

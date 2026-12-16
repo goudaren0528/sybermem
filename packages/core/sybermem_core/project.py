@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import os
 from pathlib import Path
 from .identity import derive_slug, generate_project_id, render_project_yaml
@@ -50,3 +51,9 @@ def ensure_project_yaml(root: Path, *, stamp_version: bool = True) -> tuple[str,
 
 def is_sybermem_project(root: Path) -> bool:
     return (root / ".sybermem").is_dir()
+
+
+def disabled_marker(root: Path) -> Path:
+    home = Path(os.environ.get("SYBERMEM_HOME") or Path.home() / ".sybermem").expanduser()
+    identity = os.path.normcase(str(root.resolve())).encode("utf-8")
+    return home / "disabled-projects" / hashlib.sha256(identity).hexdigest()

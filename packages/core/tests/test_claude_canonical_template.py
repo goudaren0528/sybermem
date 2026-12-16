@@ -30,7 +30,7 @@ def runtime(tmp_path, monkeypatch):
 def _managed(settings):
     return [h for event in ("UserPromptSubmit", "SessionStart", "Stop")
             for group in settings.get("hooks", {}).get(event, []) for h in group.get("hooks", [])
-            if h.get("type") == "exec"]
+            if h.get("type") == "command" and h.get("args")]
 
 
 def _no_placeholder(settings):
@@ -46,7 +46,7 @@ def test_canonical_new_install_and_idempotent_upgrade(tmp_path, runtime):
     path = project / ".claude" / "settings.json"
     hooks = _managed(json.loads(path.read_text()))
     assert [h["args"][1] for h in hooks] == IDS
-    assert all(h["type"] == "exec" and h["command"] == str(python)
+    assert all(h["type"] == "command" and h["command"] == str(python)
                and h["args"][0] == str(launcher) for h in hooks)
     assert [h["args"][3] for h in hooks] == ["5", "10", "20", "5"]
     assert _no_placeholder(json.loads(path.read_text()))

@@ -1,9 +1,9 @@
 from __future__ import annotations
 
 from pathlib import Path
-import json
 
-from .project import shared_agent_instructions
+from .project import disabled_marker, shared_agent_instructions
+from .project_refresh_settings import _guard, deactivate_settings_file
 
 
 def remove_sybermem_protocol_block(text: str) -> str:
@@ -41,27 +41,12 @@ def deactivate_project_sybermem(root: Path) -> dict[str, object]:
     if not sybermem_dir.is_dir():
         raise ValueError(f"No .sybermem directory found at {root}")
     shared_instructions = shared_agent_instructions(root)
+    marker = disabled_marker(root)
+    _guard(marker)
 
     # 2) Remove SyberMem hook/env entries from .claude/settings.json (non-destructive)
     settings_path = root / ".claude" / "settings.json"
-    if settings_path.is_file():
-        data = json.loads(settings_path.read_text(encoding="utf-8"))
-        env = dict(data.get("env", {}))
-        env.pop("SYBERMEM_RECORD_MODE", None)
-        if env:
-            data["env"] = env
-        elif "env" in data:
-            data.pop("env")
-
-        hooks = dict(data.get("hooks", {}))
-        for key in ["SessionStart", "Stop", "UserPromptSubmit"]:
-            hooks.pop(key, None)
-        if hooks:
-            data["hooks"] = hooks
-        elif "hooks" in data:
-            data.pop("hooks")
-
-        settings_path.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    if deactivate_settings_file(settings_path):
         changed.append(str(settings_path).replace('\\', '/'))
 
     # 3) Remove protocol block from CLAUDE.md / AGENTS.md (non-destructive)
@@ -83,6 +68,8 @@ def deactivate_project_sybermem(root: Path) -> dict[str, object]:
             gitignore_path.write_text(updated, encoding="utf-8")
             changed.append(str(gitignore_path).replace('\\', '/'))
 
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.touch(exist_ok=True)
     return {
         "status": "project_deactivated",
         "root": str(root).replace('\\', '/'),

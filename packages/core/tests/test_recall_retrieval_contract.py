@@ -21,6 +21,23 @@ def write_record(root: Path, subdir: str, filename: str, frontmatter: list[str],
     (records / filename).write_text("\n".join(["---", *frontmatter, "---", "", body]) + "\n", encoding="utf-8")
 
 
+def test_recall_redirects_old_decision_to_current_source(tmp_path: Path, monkeypatch) -> None:
+    write_project(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    write_record(tmp_path, "decisions", "old.md", ["type: decision", "record_id: decision-001",
+                 "title: Old policy", "date: 2026-01-01"], "Outdated advice")
+    write_record(tmp_path, "decisions", "new.md", ["type: decision", "record_id: decision-002",
+                 "supersedes: decision-001", "title: New policy", "date: 2026-01-02",
+                 "key_conclusion: Use versioned reads"], "Updated advice")
+    old = search_project("decision-001")[0]
+    assert old["freshness"] == "historical" and old["successor_record"] == "decision-002"
+    rows, reason = high_signal_recall_hints("decision-001")
+    assert not reason
+    assert [row["record_id"] for row in rows] == ["decision-002"]
+    assert rows[0]["key_conclusion"] == "Use versioned reads"
+    assert "decision-001" in rows[0]["current_guidance"]
+
+
 def test_compact_project_search_excludes_auto_trail_evidence_but_explicit_search_returns_it(tmp_path: Path, monkeypatch) -> None:
     # Given: an authoritative manual record and a matching auto-trail evidence record
     project_root = tmp_path / "project"

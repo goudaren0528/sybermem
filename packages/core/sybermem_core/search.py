@@ -313,13 +313,19 @@ def high_signal_recall_hints(query: str, limit: int = 3) -> tuple[list[SearchRow
     why in one bounded phrase for local debug logging; it is never injected into the
     prompt. Current non-evidence relation expansions may follow qualifying seed rows.
     """
-    rows = compact_project_search(query, limit=limit)
-    high_signal = [row for row in rows if _is_high_signal(row)]
+    try:
+        candidates = search_project(query, automatic=True)
+    except ProjectRootNotFoundError:
+        return [], "no candidate records matched the prompt"
+    rows = _compact_rows(query, candidates, limit, include_abstention=True)
+    if rows and _text(rows[0], "result") == "no_reliable_recall":
+        return [], _text(rows[0], "reason")
+    high_signal = [row for row in rows if _is_high_signal(row) and _text(row, "freshness") in {"current", "conflicted"}]
     if high_signal:
         seed_ids = {_text(row, "record_id") for row in high_signal if _text(row, "match") in {"record-id", "relation"}}
         expanded: list[SearchRow] = []
         expanded_seeds: set[str] = set()
-        for row in search_project(query):
+        for row in candidates:
             seed_id = _text(row, "expanded_from")
             if (
                 _text(row, "match") != "relation-expanded"
@@ -336,13 +342,10 @@ def high_signal_recall_hints(query: str, limit: int = 3) -> tuple[list[SearchRow
         return [*high_signal, *expanded][:limit], ""
     if rows:
         return [], "matched rows were keyword-only and below the high-signal floor"
-    diagnostic = compact_project_search(query, limit=limit, include_abstention=True)
-    if diagnostic and _text(diagnostic[0], "result") == "no_reliable_recall":
-        return [], _text(diagnostic[0], "reason")
     return [], "no candidate records matched the prompt"
 
 
-def search_project(query: str) -> list[SearchRow]:
+def search_project(query: str, *, automatic: bool = False) -> list[SearchRow]:
     root = resolve_project_root()
     if root is None:
         raise ProjectRootNotFoundError()
@@ -384,6 +387,21 @@ def search_project(query: str) -> list[SearchRow]:
             enriched["match"] = "relation-expanded"
             results.append(enriched)
     apply_successor_guidance(results, guidance_rows)
+    if automatic:
+        current = {_text(item, "record_id"): item for item in guidance_rows}
+        replacements: dict[str, SearchRow] = {}
+        for row in results:
+            successor = _text(row, "successor_record")
+            if (not successor or successor not in current or _text(row, "lifecycle") != "superseded"
+                    or _text(row, "authority") == "evidence" or not _is_high_signal(row)):
+                continue
+            source = _text(row, "record_id")
+            replacements[successor] = {**current[successor], "match": "successor", "match_reason": "successor",
+                                       "score": row["score"], "matched_fields": "2",
+                                       "current_guidance": f"Replaces {source}. Use this record for current guidance."}
+        if replacements:
+            results = [item for item in results if _text(item, "record_id") not in replacements]
+            results.extend(replacements.values())
     _annotate_digest_coverage(root, results)
     _annotate_conflicts(results)
     results.sort(key=_explicit_sort_key)
@@ -396,33 +414,10 @@ def compact_project_search(query: str, limit: int = 3, *, include_abstention: bo
     except ProjectRootNotFoundError:
         # Hot-path hook caller: degrade silently when outside a project root.
         return []
-    if not rows:
-        root = resolve_project_root()
-        if root is None:
-            return []
-        meta = parse_project_yaml(root)
-        project_id = meta.get("project_id", "")
-        slug = meta.get("slug", root.name)
-        terms = query_terms(query)
-        if not terms.is_meaningful:
-            return []
+    return _compact_rows(query, rows, limit, include_abstention=include_abstention)
 
-        fallback_rows: list[SearchRow] = []
-        all_rows = _load_all_rows(root, project_id, slug)
-        digest_coverage = _digest_coverage(all_rows)
-        archived_ids = _archived_record_ids(root)
-        for row in all_rows:
-            overlap = score_row(_score_input(row), terms)
-            if overlap is not None and _compact_match_allowed(overlap.score, overlap.match, overlap.matched_fields):
-                _apply_overlap_score(row, overlap)
-                enriched = _with_retrieval_metadata(row, match_reason=overlap.match, related_digest=_related_digest(row, digest_coverage), archived=_text(row, "record_id") in archived_ids)
-                enriched["match"] = overlap.match
-                fallback_rows.append(enriched)
-        rows = fallback_rows
 
-    if _semantic_recall_enabled():
-        rows = _add_semantic_supplement(query, rows)
-
+def _compact_rows(query: str, rows: list[SearchRow], limit: int, *, include_abstention: bool) -> list[SearchRow]:
     candidates = rows
     rows = [row for row in rows if _text(row, "authority") != "evidence" and _compact_match_allowed(float(row.get("score", 0.0) or 0.0), _text(row, "match"), int(_text(row, "matched_fields") or "0"))]
     has_current = any(_text(row, "freshness") in {"current", "conflicted"} for row in rows)
@@ -440,7 +435,7 @@ def compact_project_search(query: str, limit: int = 3, *, include_abstention: bo
 # never float low-trust evidence above authoritative), but among trustworthy hits a
 # precisely-matched record (exact id > relation > topic > keyword) must not be buried
 # under a newer, generically-matched one. Recency is only the final tiebreak.
-_MATCH_SPECIFICITY: dict[str, int] = {"record-id": 0, "relation": 1, "topic": 2, "keyword": 3}
+_MATCH_SPECIFICITY: dict[str, int] = {"record-id": 0, "successor": 0, "relation": 1, "topic": 2, "keyword": 3}
 
 
 def _digest_staleness_rank(row: SearchRow) -> int:

@@ -5,6 +5,7 @@ import inspect
 import json
 import os
 from pathlib import Path
+import shlex
 import shutil
 import stat
 import sys
@@ -159,31 +160,86 @@ def remove_child(root: Path, name: str) -> None:
         quarantine.unlink()
 
 
-def _remove_codex_handlers(hooks_json: Path, managed: set[str]) -> None:
-    if not hooks_json.is_file():
-        return
-    if hooks_json.is_symlink():
-        raise RuntimeError(f"refusing linked Codex hooks path: {hooks_json}")
-    _assert_no_linked_ancestor(hooks_json.parent.absolute())
-    data = json.loads(hooks_json.read_text(encoding="utf-8-sig"))
-    hooks = data.get("hooks")
-    if not isinstance(hooks, dict):
-        return
+def codex_profile(home: Path) -> Path:
+    profile = Path(os.environ.get("CODEX_HOME") or home / ".codex").expanduser()
+    if not profile.is_absolute() or ".." in profile.parts:
+        raise ValueError("CODEX_HOME must be an absolute directory")
+    _assert_no_linked_ancestor(profile / "hooks")
+    _assert_no_linked_ancestor(profile / "hooks.json")
+    return profile
+
+
+def _owned_codex_command(handler: object, directory: Path, managed: set[str]) -> bool:
+    if not isinstance(handler, dict) or handler.get("type") != "command":
+        return False
+    command = handler.get("command")
+    if not isinstance(command, str):
+        return False
+    try:
+        parts = shlex.split(command, posix=os.name != "nt")
+    except ValueError:
+        return False
+    if len(parts) != 2:
+        return False
+    interpreter, script = (Path(part.strip('"')) for part in parts)
+    if interpreter.name.lower() not in {"python", "python3", "python.exe", "python3.exe"}:
+        return False
+    return script.name in managed and script in (directory / script.name, Path(script.name))
+
+
+def codex_registry(profile: Path, managed: set[str], replacements: dict | None = None) -> dict:
+    registry = profile / "hooks.json"
+    data = json.loads(registry.read_text(encoding="utf-8-sig")) if registry.exists() else {}
+    if not isinstance(data, dict) or not isinstance(data.get("hooks", {}), dict):
+        raise ValueError("Invalid Codex hooks.json; existing settings were not replaced")
+    hooks = data.get("hooks", {})
     for event, groups in list(hooks.items()):
         if not isinstance(groups, list):
-            continue
+            raise ValueError(f"Expected a list of Codex hook groups for {event}")
         kept = []
+        replacement = replacements.get(event) if replacements else None
+        seen = set()
         for group in groups:
-            encoded = json.dumps(group, ensure_ascii=False)
-            if not any(name in encoded for name in managed):
+            if isinstance(group, dict) and "hooks" in group:
+                entries = group["hooks"]
+                if not isinstance(entries, list):
+                    raise ValueError(f"Invalid Codex hook group for {event}")
+                others = []
+                matcher = json.dumps(group.get("matcher"), sort_keys=True)
+                for entry in entries:
+                    if not _owned_codex_command(entry, profile / "hooks", managed):
+                        others.append(entry)
+                    elif replacement and matcher not in seen:
+                        others.append({**entry, **replacement})
+                        seen.add(matcher)
+                if others or not entries:
+                    kept.append({**group, "hooks": others})
+            elif not _owned_codex_command(group, profile / "hooks", managed):
                 kept.append(group)
-        if kept:
+        if replacement and not seen:
+            kept.append({"hooks": [replacement]})
+        if kept or not groups:
             hooks[event] = kept
         else:
-            hooks.pop(event, None)
-    temporary = hooks_json.with_name(f".{hooks_json.name}.sybermem-{uuid4().hex}.tmp")
-    temporary.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    os.replace(temporary, hooks_json)
+            hooks.pop(event)
+    for event, handler in (replacements or {}).items():
+        data.setdefault("hooks", {}).setdefault(event, [{"hooks": [handler]}])
+    return data
+
+
+def write_codex_registry(profile: Path, data: dict) -> None:
+    registry = profile / "hooks.json"
+    _assert_no_linked_ancestor(registry)
+    if registry.exists() and json.loads(registry.read_text(encoding="utf-8-sig")) == data:
+        return
+    temporary = registry.with_name(f".hooks.json.sybermem-{uuid4().hex}.tmp")
+    try:
+        with temporary.open("x", encoding="utf-8") as stream:
+            json.dump(data, stream, ensure_ascii=False, indent=2)
+            stream.write("\n")
+        os.replace(temporary, registry)
+    finally:
+        temporary.unlink(missing_ok=True)
 
 
 def _remove_fixed_plugin(home: Path, manifest: dict[str, object]) -> None:
@@ -215,6 +271,11 @@ def uninstall(home: Path, manifest_path: Path) -> None:
         not isinstance(name, str) or name not in allowed_runtime for name in manifest["runtime_files"]
     ):
         raise RuntimeError("managed manifest contains an invalid runtime file")
+    profile = codex_profile(home)
+    registry = codex_registry(profile, set(manifest["codex_hook_files"]))
+    _remove_fixed_plugin(home, manifest)
+    if (profile / "hooks.json").is_file():
+        write_codex_registry(profile, registry)
     skill_names = [*manifest["skills"], *manifest.get("retired_skills", [])]
     for root in (home / ".claude" / "skills", home / ".config" / "opencode" / "skills", home / ".agents" / "skills"):
         for name in skill_names:
@@ -226,11 +287,13 @@ def uninstall(home: Path, manifest_path: Path) -> None:
     runtime_files = [name for name in manifest["runtime_files"] if name not in {"managed-install.json", "safe-managed-remove.py", "opencode-install.py"}]
     for name in runtime_files:
         remove_child(runtime, name)
-    _remove_fixed_plugin(home, manifest)
-    codex_hooks = home / ".codex" / "hooks"
+    codex_hooks = profile / "hooks"
     for name in manifest["codex_hook_files"]:
         remove_child(codex_hooks, name)
-    _remove_codex_handlers(home / ".codex" / "hooks.json", set(manifest["codex_hook_files"]))
+    link = home / ".local/bin/sybermem"
+    if link.is_symlink() and link.readlink() == runtime / "cli/sybermem":
+        _assert_no_linked_ancestor(link.parent)
+        link.unlink()
     for name in ("managed-install.json", "safe-managed-remove.py", "opencode-install.py"):
         remove_child(runtime, name)
     try:

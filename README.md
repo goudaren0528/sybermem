@@ -54,12 +54,12 @@ sybermem search "商品缓存" --format json
 
 ### 安装技能并初始化新项目
 
-在 **SyberMem 源码目录**运行对应命令。安装器会更新多个客户端的用户级技能、运行环境和钩子配置，并尝试部署 OpenCode 插件。已有自定义配置请先备份。下面的 `PATH` 调整只影响当前终端。
+在 **SyberMem 源码目录**选择宿主。下面以 Codex 为例，使用 Claude Code 或 OpenCode 时把 `codex` 换成 `claude` 或 `opencode`。需要全部接入时用 `--host all`。各宿主共用 `~/.claude/sybermem/cli` 下的运行环境，不需要安装 Claude Code 才能用 Codex。请先备份自定义配置。下面的 `PATH` 调整只影响当前终端。
 
 **macOS / Linux**
 
 ```bash
-python scripts/update.py
+python scripts/update.py --host codex
 export PATH="$HOME/.claude/sybermem/cli:$PATH"
 sybermem version
 ```
@@ -67,16 +67,16 @@ sybermem version
 **Windows PowerShell**
 
 ```powershell
-.\scripts\install.ps1
+python scripts/update.py --host codex
 $env:Path = "$env:USERPROFILE\.claude\sybermem\cli;$env:Path"
 sybermem version
 ```
 
 1. 在要保存记忆的**目标项目根目录**打开新会话，而不是在刚克隆的 SyberMem 目录里初始化。
-2. 用下表的初始化技能，确认写入目录。它会创建 `.sybermem/`，也可能更新 `.gitignore` 和 `.claude/settings.json`。已有项目升级时使用 `sybermem-update` 技能。
+2. 用下表的初始化技能确认写入目录，或在目标项目根目录执行 `sybermem project refresh --host codex --root "." --format json`。它会创建 `.sybermem/` 并按需更新 `.gitignore`。指定 `codex` 或 `opencode` 不会改写 `.claude/settings.json`。
 3. 用记录技能保存上面的示例决策，再执行 `sybermem search "商品缓存"`。看到带 ID 的决策后，打开 Markdown 核对原因。
 
-**0.9.0 已知限制：** 即使只使用 Codex 或 OpenCode，项目初始化也可能因未检测到兼容的 Claude Code 而失败。先检查已写入的文件，不要反复初始化。已有项目仍可使用只读 CLI。
+**从旧版升级：** 先更新所用宿主，再对已有项目执行同一条刷新命令。多个客户端共用一个项目时，单独执行一次 `--host claude` 的项目刷新来接入 Claude Code。新克隆的项目会从已有记录重建缺失的本机索引。
 
 ## 宿主支持
 
@@ -88,8 +88,8 @@ sybermem version
 | Codex | `$sybermem-init-project` | `$sybermem-record` | `$sybermem-resume` | `$sybermem-search` |
 | OpenCode | `sybermem-init-project` | `sybermem-record` | `sybermem-resume` | `sybermem-search` |
 
-- **Claude Code**：2.1.348 在测试中忽略了 0.9.0 生成的项目钩子。用 `claude doctor` 检查配置；技能可见不代表钩子生效。
-- **Codex**：CLI 0.172.0 在测试中未识别脚本安装的五个钩子。用 `/skills` 查看技能、`/hooks` 查看钩子，只信任你审阅过的定义。见 [Codex 指南](.codex/INSTALL.md)。
+- **Claude Code**：用 `claude doctor` 检查项目设置。已在 2.1.348 验证生成的四个钩子不再报告无效类型。请在 Git 仓库中验证实际触发，避免同时加载重复的插件钩子。
+- **Codex**：CLI 0.172.0 在隔离安装中识别出 13 个技能和 5 个钩子。用 `/skills` 和 `/hooks` 核对，只信任你审阅过的定义。识别不代表已执行。见 [Codex 指南](.codex/INSTALL.md)。
 - **OpenCode**：按技能名请求调用。自动召回需要与宿主版本匹配的插件。重启后检查加载状态，再用已知记录验证。见 [OpenCode 指南](.opencode/INSTALL.md)。
 
 ## 常用操作
@@ -137,7 +137,7 @@ $SyberMemCli = "$env:USERPROFILE\.claude\sybermem\cli\sybermem.cmd"
 <details>
 <summary>停用或卸载</summary>
 
-`sybermem uninstall --scope project` 保留项目记忆。**0.9.0 可能同时移除 Claude Code 中相同事件下的其他钩子**，请先备份 `.claude/settings.json`，完成后核对差异。`sybermem uninstall --scope global --yes` 会移除用户级组件，不会删除每个项目的历史记录。
+`sybermem uninstall --scope project` 保留记录，移除受管的 Claude 项目钩子，并在本机暂停此路径的 Codex 钩子。再次成功刷新项目即可恢复。停用后请检查 `.gitignore` 的变动，避免提交本机文件。`sybermem uninstall --scope global --yes` 移除用户级组件；使用自定义 `CODEX_HOME` 时请保持与安装时一致。
 
 </details>
 

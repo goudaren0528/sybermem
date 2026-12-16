@@ -103,6 +103,10 @@ def main() -> int:  # noqa: BROAD_EXCEPT_OK
         root = _project_root()
         if root is None:
             return 0
+        from sybermem_core.project import disabled_marker
+
+        if disabled_marker(root).is_file():
+            return 0
         files = _changed_files(root)
         if not files:
             return 0

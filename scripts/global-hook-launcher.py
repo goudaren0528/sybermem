@@ -272,7 +272,11 @@ def _run(root, target, data, deadline):
     # Real Stop hooks use print(), not the byte buffer. Pin only the child's
     # stdio encoding so inherited console/locale settings cannot corrupt UTF-8.
     env["PYTHONIOENCODING"] = "utf-8"
-    proc = subprocess.Popen([sys.executable, str(target)], cwd=root, env=env, stdin=subprocess.PIPE,
+    cli = Path(__file__).resolve().parent / "cli"
+    python = cli / "venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    if python.is_file():
+        env["PATH"] = os.pathsep.join([str(python.parent), str(cli), env.get("PATH", "")])
+    proc = subprocess.Popen([str(python) if python.is_file() else sys.executable, str(target)], cwd=root, env=env, stdin=subprocess.PIPE,
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                             creationflags=flags, start_new_session=os.name != "nt")
     job = None

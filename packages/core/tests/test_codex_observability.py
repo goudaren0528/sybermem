@@ -72,8 +72,8 @@ def test_user_prompt_hook_journals_recall_debug_and_memory_usage(tmp_path: Path)
     write_routed_launcher(
         tmp_path,
         {
-            "context recall": "## SyberMem Recall Hints\n\n- STAR change-1: Recall this.",
-            "context habit": "",
+            "context hook": json.dumps({"results": [{"record_id": "change-1", "match": "topic"}],
+                                         "markdown": "## SyberMem Recall Hints\n\n- STAR change-1: Recall this."}),
         },
     )
     payload = {"hookEventName": "UserPromptSubmit", "userPrompt": "architecture work", "session_id": "ses_codex_1"}
@@ -97,7 +97,7 @@ def test_user_prompt_hook_journals_recall_debug_and_memory_usage(tmp_path: Path)
 def test_user_prompt_hook_journals_abstain_without_memory_usage(tmp_path: Path) -> None:
     # Given: a project where nothing matches (recall/habit/norms all empty)
     project = create_sybermem_project(tmp_path)
-    write_routed_launcher(tmp_path, {"context recall": "", "context habit": "", "norms list": ""})
+    write_routed_launcher(tmp_path, {"context hook": json.dumps({"results": [], "markdown": "## SyberMem Recall Hints\nNo matches", "abstention": "weak match"})})
     payload = {"hookEventName": "UserPromptSubmit", "userPrompt": "unrelated", "session_id": "ses_codex_2"}
 
     # When
@@ -110,6 +110,7 @@ def test_user_prompt_hook_journals_abstain_without_memory_usage(tmp_path: Path) 
     usage = _read_jsonl(project / ".sybermem" / ".memory-usage.jsonl")
     assert len(debug) == 1
     assert debug[0]["event"] == "abstain"
+    assert debug[0]["reason"] == "weak match"
     assert usage == []
     # And stdout stays empty (fail-open, nothing injected)
     assert result.stdout == ""

@@ -54,10 +54,13 @@ class ReleaseTests(unittest.TestCase):
 
         with patch.object(sys, "argv", ["release.py", "0.7.0"]), \
              patch.object(release.subprocess, "run", side_effect=fake_run), \
-             contextlib.redirect_stdout(io.StringIO()):
+             contextlib.redirect_stdout(io.StringIO()) as output:
             self.assertEqual(release.main(), 0)
         self.assertEqual(commands, [[sys.executable, "scripts/sync-version.py"], *BUILDS,
                                     [sys.executable, "scripts/check-plugin-package.py"]])
+        self.assertIn("pull request", output.getvalue())
+        self.assertNotIn("git add -A", output.getvalue())
+        self.assertNotIn("git push", output.getvalue())
         self.assertEqual(release.VERSION_FILE.read_text(encoding="utf-8"), "0.7.0\n")
         self.assertIn("## 0.7.0 - ", release.CHANGELOG_FILE.read_text(encoding="utf-8"))
 

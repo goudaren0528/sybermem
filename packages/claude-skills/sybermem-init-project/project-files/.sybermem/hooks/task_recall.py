@@ -14,7 +14,7 @@ DEV_CORE_ENV = "SYBERMEM_TASK_RECALL_DEV_CORE"
 def configure_import_path() -> None:
     for p in [
         Path.home() / ".claude" / "sybermem" / "cli" / "venv" / "Lib" / "site-packages",
-        Path.home() / ".claude" / "sybermem" / "cli" / "venv" / "lib" / "python3.10" / "site-packages",
+        Path.home() / ".claude" / "sybermem" / "cli" / "venv" / "lib" / f"python{sys.version_info.major}.{sys.version_info.minor}" / "site-packages",
     ]:
         if p.exists() and str(p) not in sys.path:
             sys.path.append(str(p))
@@ -37,6 +37,8 @@ def should_skip(prompt: str) -> bool:
         return True
     if text.startswith("/"):
         return True
+    if re.search(r"\b(?:decision|requirement|change|bug|norm|digest)-(?:\d{3}|[0-9a-f]{32})\b", text, re.I):
+        return False
     if len(text) < 12:
         return True
     if re.fullmatch(r"[a-zA-Z\s!?.,]+", text) and len(text.split()) <= 2:
@@ -64,7 +66,7 @@ def _has_high_signal_score(row: dict[str, str]) -> bool:
     match = (row.get("match_reason") or row.get("match") or "").strip().lower()
     if match not in _SCORE_AHA_MATCHES:
         return False
-    raw_score = (row.get("score") or "").strip()
+    raw_score = str(row.get("score") or "").strip()
     if not raw_score:
         return False
     try:
@@ -132,7 +134,7 @@ def render_packet(prompt: str, rows: list[dict[str, str]]) -> str:
         lines.append(f"  - Lifecycle: {safe_field(row.get('lifecycle', 'unknown'))}")
         lines.append(f"  - Freshness: {safe_field(row.get('freshness', 'unknown'))}")
         lines.append(f"  - Match reason: {safe_field(row.get('match_reason', row.get('match', 'keyword')))}")
-        lines.append(f"  - Summary: {safe_field(row.get('summary', ''))}")
+        lines.append(f"  - Summary: {safe_field(row.get('key_conclusion') or row.get('summary', ''))}")
         related_digest = safe_field(row.get('related_digest', ''))
         if related_digest:
             lines.append(f"  - Related digest: {related_digest}")
@@ -189,7 +191,6 @@ def main() -> int:
             {"record_id": safe_field(row.get("record_id", ""), 60), "match": safe_field(row.get("match", row.get("match_reason", "")), 24)}
             for row in rows[:3]
         ]
-        log_recall_event(root, "inject", records=injected)
         packet = render_packet(prompt, rows)
         payload = json.dumps(
             {
@@ -205,6 +206,7 @@ def main() -> int:
         # would otherwise raise UnicodeEncodeError and make the hook silently emit nothing.
         sys.stdout.buffer.write((payload + "\n").encode("utf-8"))
         sys.stdout.buffer.flush()
+        log_recall_event(root, "inject", records=injected)
         return 0
     except Exception:  # noqa: BROAD_EXCEPT_OK - hook boundary must fail open without stdout.
         return 0

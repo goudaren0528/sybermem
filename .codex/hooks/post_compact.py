@@ -47,6 +47,10 @@ def main() -> int:  # noqa: BROAD_EXCEPT_OK
         root = _project_root()
         if root is None:
             return 0
+        from sybermem_core.project import disabled_marker
+
+        if disabled_marker(root).is_file():
+            return 0
         trigger = data.get("trigger") if isinstance(data.get("trigger"), str) else "unknown"
         marker = {
             "hook_event_name": HOOK_EVENT_NAME,

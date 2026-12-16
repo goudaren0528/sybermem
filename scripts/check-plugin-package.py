@@ -419,10 +419,11 @@ def check_codex_user_prompt_hook_install_wiring(root: Path) -> None:
         "hookSpecificOutput",
         "additionalContext",
         "context",
-        '"recall"',
-        '"habit"',
-        "--delivery",
-        "prompt-time",
+        '[*command, "context", "hook"]',
+        'input=json.dumps({"prompt": prompt})',
+        'payload.get("results"',
+        'payload.get("habit"',
+        'payload.get("norms"',
         "classify_record_intent",
         ".record-intent.json",
     ]
@@ -493,6 +494,9 @@ def check_codex_user_prompt_hook_install_wiring(root: Path) -> None:
         fail(f".codex/hooks/_codex_observability.py is missing journaling fragments: {', '.join(missing_observability)}")
 
     forbidden_source_fragments = [
+        "请在你回复的第一行",
+        '"--query", prompt',
+        '"--context", prompt',
         "auto-resume",
         "background automation",
         '"agent"',
@@ -502,89 +506,29 @@ def check_codex_user_prompt_hook_install_wiring(root: Path) -> None:
     if found_source:
         fail(f".codex/hooks/user_prompt.py contains unsupported Codex automation behavior: {', '.join(found_source)}")
 
+    common = (root / "scripts/_install_common.py").read_text(encoding="utf-8")
+    registry = (root / "scripts/safe-managed-remove.py").read_text(encoding="utf-8")
+    if '"hooks": [handler]' not in registry or '"CODEX_HOME"' not in registry:
+        fail("Codex registry must support nested hook groups and CODEX_HOME")
+    required = ["_install_codex_hooks(root, home)", "codex_registry", "write_codex_registry",
+                '"type": "command"', "statusMessage", "additionalContextLimit",
+                "_codex_observability.py", "UserPromptSubmit", "SessionStart", "SessionEnd", "Stop", "PostCompact"]
+    for source in (hook_source, session_hook_source, stop_hook_source, post_compact_hook_source, session_end_hook_source):
+        required.extend([source.name, f"sybermem_{source.name}"])
+    missing = [fragment for fragment in required if fragment not in common]
+    if missing:
+        fail(f"Shared Codex installer is missing: {', '.join(missing)}")
     for script in CODEX_HOOK_INSTALL_SCRIPTS:
-        script_text = distribution_script_text(root, script)
-        # Assert on STABLE distribution tokens (event names, hook/helper filenames,
-        # statusMessage field, additionalContextLimit) rather than human-readable
-        # status prose. The prose is localized and churns; the tokens are the real
-        # contract that keeps every install path installing the same hooks.
-        if script.suffix == ".sh":
-            required_fragments = [
-                ".codex/hooks/user_prompt.py",
-                ".codex/hooks/session_start.py",
-                ".codex/hooks/session_end.py",
-                ".codex/hooks/stop.py",
-                ".codex/hooks/post_compact.py",
-                "_codex_observability.py",
-                ".codex/hooks",
-                "sybermem_user_prompt.py",
-                "sybermem_session_start.py",
-                "sybermem_session_end.py",
-                "sybermem_stop.py",
-                "sybermem_post_compact.py",
-                ".codex/hooks.json",
-                '"UserPromptSubmit"',
-                '"SessionStart"',
-                '"SessionEnd"',
-                '"Stop"',
-                '"PostCompact"',
-                '"type": "command"',
-                "statusMessage",
-                "additionalContextLimit",
-            ]
-            forbidden_fragments = [
-                ".codex/config.toml",
-                '"agent"',
-                '"startup"',
-                '"session"',
-                "background automation",
-                "auto-resume",
-            ]
-        elif script.suffix == ".ps1":
-            required_fragments = [
-                ".codex\\hooks\\user_prompt.py",
-                ".codex\\hooks\\session_start.py",
-                ".codex\\hooks\\session_end.py",
-                ".codex\\hooks\\stop.py",
-                ".codex\\hooks\\post_compact.py",
-                "_codex_observability.py",
-                ".codex\\hooks",
-                "sybermem_user_prompt.py",
-                "sybermem_session_start.py",
-                "sybermem_session_end.py",
-                "sybermem_stop.py",
-                "sybermem_post_compact.py",
-                ".codex\\hooks.json",
-                '"UserPromptSubmit"',
-                '"SessionStart"',
-                '"SessionEnd"',
-                '"Stop"',
-                '"PostCompact"',
-                'type = "command"',
-                "statusMessage",
-                "additionalContextLimit",
-            ]
-            forbidden_fragments = [
-                ".codex\\config.toml",
-                'type = "agent"',
-                'type = "startup"',
-                'type = "session"',
-                "background automation",
-                "auto-resume",
-            ]
+        text = (root / script).read_text(encoding="utf-8")
+        if script.suffix == ".py":
+            wired = "from _install_common import install_from_checkout" in text and "install_from_checkout(" in text
         else:
-            required_fragments = [
-                ".codex", "hooks", "user_prompt.py", "session_start.py", "session_end.py", "stop.py", "post_compact.py",
-                "_codex_observability.py",
-                "sybermem_user_prompt.py", "sybermem_session_start.py", "sybermem_session_end.py", "sybermem_stop.py", "sybermem_post_compact.py",
-                "hooks.json", '"UserPromptSubmit"', '"SessionStart"', '"SessionEnd"', '"Stop"', '"PostCompact"', '"type": "command"',
-                "statusMessage", "additionalContextLimit",
-            ]
-            forbidden_fragments = [".codex/config.toml", '"agent"', '"startup"', '"session"', "background automation", "auto-resume"]
-        missing = [fragment for fragment in required_fragments if fragment not in script_text]
-        if missing:
-            fail(f"{script.as_posix()} is missing Codex UserPromptSubmit hook install wiring: {', '.join(missing)}")
-        found = [fragment for fragment in forbidden_fragments if fragment.lower() in script_text.lower()]
+            wired = '_install_common.py") codex-hooks' in text if script.suffix == ".ps1" else '_install_common.py" codex-hooks' in text
+        if not wired:
+            fail(f"{script.as_posix()} does not call the shared Codex installer")
+        forbidden = [".codex/config.toml", '"agent"', '"startup"', '"session"', "background automation", "auto-resume"]
+        combined = (text + common).lower().replace("\\", "/")
+        found = [fragment for fragment in forbidden if fragment in combined]
         if found:
             fail(f"{script.as_posix()} contains unsupported Codex automation wiring: {', '.join(found)}")
 
@@ -743,7 +687,7 @@ def check_project_refresh_contract(root: Path) -> None:
             fail(f"{relative_path.as_posix()} must document CLI-first project refresh")
 
     cli_main = (root / "packages" / "cli" / "sybermem_cli" / "main.py").read_text(encoding="utf-8")
-    required_cli = ["cmd_project_refresh", 'project_sub.add_parser("refresh")', "refresh_project(root)"]
+    required_cli = ["cmd_project_refresh", 'project_sub.add_parser("refresh")', "refresh_project(root, **options)", 'refresh_cmd.add_argument("--host"']
     missing_cli = [fragment for fragment in required_cli if fragment not in cli_main]
     if missing_cli:
         fail(f"packages/cli/sybermem_cli/main.py is missing project refresh CLI wiring: {', '.join(missing_cli)}")

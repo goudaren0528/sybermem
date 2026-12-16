@@ -62,10 +62,10 @@ def test_migrate_preserves_order_and_idempotence(tmp_path, monkeypatch):
     assert migrated["permissions"] == old["permissions"]
     prompt = migrated["hooks"]["UserPromptSubmit"][0]["hooks"]
     assert prompt[0] == third and len(prompt) == 2
-    assert prompt[1]["type"] == "exec" and prompt[1]["command"] == str(python)
+    assert prompt[1]["type"] == "command" and prompt[1]["command"] == str(python)
     assert prompt[1]["args"] == [str(launcher), "user_prompt", "--timeout-seconds", "20"]
     assert migrated["hooks"]["Stop"][0]["hooks"][1] == third
-    assert [h["args"][1] for g in migrated["hooks"]["Stop"] for h in g["hooks"] if h["type"] == "exec"] == ["record_change_on_stop", "recall_outcome_on_stop"]
+    assert [h["args"][1] for g in migrated["hooks"]["Stop"] for h in g["hooks"] if h["type"] == "command" and h.get("args")] == ["record_change_on_stop", "recall_outcome_on_stop"]
     before = path.read_bytes()
     assert migrate_settings_file(root, template, version=(2, 1, 280), python=python, launcher=launcher) == "fresh"
     assert path.read_bytes() == before

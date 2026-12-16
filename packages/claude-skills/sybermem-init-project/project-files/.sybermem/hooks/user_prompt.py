@@ -105,7 +105,7 @@ def _run_intent_capture(root: Path, prompt: str) -> None:
         return
 
 
-def _run_recall(root: Path, prompt: str, session_id: str) -> str:
+def _run_recall(root: Path, prompt: str) -> tuple[str, list[dict[str, str]]]:
     """Replicate task_recall behavior and return additionalContext on success.
 
     Routes through the SAME high-signal gate (E1) and inject/abstain logging (E6) as
@@ -116,22 +116,19 @@ def _run_recall(root: Path, prompt: str, session_id: str) -> str:
         from sybermem_core.search import high_signal_recall_hints
 
         if recall_hook.should_skip(prompt):
-            return
+            return "", []
         rows, abstention_reason = high_signal_recall_hints(prompt, limit=3)
         if not rows:
             if abstention_reason:
                 recall_hook.log_recall_event(root, "abstain", reason=recall_hook.safe_field(abstention_reason, 160))
-            return ""
+            return "", []
         injected = [
             {"record_id": recall_hook.safe_field(row.get("record_id", ""), 60), "match": recall_hook.safe_field(row.get("match", row.get("match_reason", "")), 24)}
             for row in rows[:3]
         ]
-        recall_hook.log_recall_event(root, "inject", records=injected)
-        packet = recall_hook.render_packet(prompt, rows)
-        _journal_memory_usage(root, session_id, [item["record_id"] for item in injected], len(packet))
-        return packet
+        return recall_hook.render_packet(prompt, rows), injected
     except Exception:  # noqa: BROAD_EXCEPT_OK - hook boundary must fail open.
-        return ""
+        return "", []
 
 
 def _run_habit_reminder(prompt: str) -> str:
@@ -197,7 +194,11 @@ def main() -> int:
             return 0
 
         _run_intent_capture(root, prompt)
-        _write_additional_context([_run_recall(root, prompt, session_id), _run_habit_reminder(prompt), _run_scoped_norms(root, prompt)])
+        packet, injected = _run_recall(root, prompt)
+        _write_additional_context([packet, _run_habit_reminder(prompt), _run_scoped_norms(root, prompt)])
+        if packet and injected:
+            recall_hook.log_recall_event(root, "inject", records=injected)
+            _journal_memory_usage(root, session_id, [item["record_id"] for item in injected], len(packet))
         return 0
     except Exception:  # noqa: BROAD_EXCEPT_OK - fail open, never block a prompt.
         return 0

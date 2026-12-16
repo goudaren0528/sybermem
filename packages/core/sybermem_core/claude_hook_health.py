@@ -57,7 +57,7 @@ def check_managed_claude_hooks(root: Path, *, version: tuple[int, ...] | None = 
                     continue  # Unowned third-party hook is never executed or assessed.
                 seen.add(identity)
                 label = f"{event}/{identity}"
-                if hook.get("type") != "exec":
+                if hook.get("type") != "command" or not hook.get("args"):
                     errors.append(f"{label}: relative or legacy managed entry")
                     continue
                 command = Path(hook["command"])

@@ -41,7 +41,7 @@ def group(hook):
 
 
 def entry(identity, timeout=30):
-    return {"type": "exec", "command": sys.executable,
+    return {"type": "command", "command": sys.executable,
             "args": [str(contract.LAUNCHER_PATH), identity, "--timeout-seconds", str(contract.safe_child_timeout(timeout))],
             "timeout": timeout}
 
