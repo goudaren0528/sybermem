@@ -7,6 +7,8 @@ public API or storage migration, discuss the proposal first. Follow the
 
 ## Issues
 
+Use public issues for reproducible bugs, feature proposals and decisions that need community input.
+An issue number is not required for a PR. Keep local plans and maintenance checklists out of issues and commits.
 Search open and closed issues before [opening a report](https://github.com/goudaren0528/sybermem/issues/new/choose).
 Use one issue per problem. Reports in English or Chinese are welcome.
 

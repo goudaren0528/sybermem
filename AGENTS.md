@@ -23,7 +23,7 @@ Run from the repository root in a Python 3.10+ virtual environment. Use the Bun 
 
 ## Workflow & Escalation
 
-- For non-trivial work, propose a focused plan in `tasks/todo.md` and wait for confirmation before implementation.
+- For non-trivial work, use `tasks/template.md` to start a local `tasks/todo.md` if missing. Wait for confirmation before implementation. Keep working notes and archives local; do not open public issues for internal checklists.
 - Add a focused regression test, then run the affected suites. Report failures and skipped checks; stop after three unsuccessful retries on the same failure.
 - Ask before expanding scope, using missing credentials, publishing GitHub changes, pushing or performing destructive operations.
 

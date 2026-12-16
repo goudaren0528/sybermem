@@ -11,6 +11,9 @@ dist/
 
 AGENTS.override.md
 CLAUDE.local.md
+/TODO.md
+/tasks/*
+!/tasks/template.md
 
 # Internal development artifacts, not part of the distributed package:
 #  - docs/ holds superpowers plans/specs/BACKLOG, internal audits, improvement
