@@ -3,6 +3,9 @@ description: Suggest an improvement or new capability
 title: "[feature] "
 labels: ["enhancement"]
 body:
+  - type: markdown
+    attributes:
+      value: Search existing proposals first. Describe one user workflow, without private project data.
   - type: textarea
     id: problem
     attributes:
@@ -26,9 +29,22 @@ body:
         - Hub (registry / portfolio / workspace search)
         - CLI
         - Hooks
+        - Host integration
         - Distribution / install
         - Docs
         - Other
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: What observable result would make this complete? For new hosts, include the host version and an official integration reference if available.
+      placeholder: |
+        - A new session can find a decision saved in a different host.
+        - An unrelated question receives no memory output.
+    validations:
+      required: true
   - type: textarea
     id: alternatives
     attributes:

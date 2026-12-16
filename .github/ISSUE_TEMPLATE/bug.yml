@@ -1,22 +1,24 @@
 name: Bug report
-description: Report a problem with SyberMem
+description: Report a reproducible problem with SyberMem
 title: "[bug] "
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
-      value: Thanks for reporting a bug. Please fill in the details below.
+      value: |
+        Search existing issues first. Use a minimal, synthetic example. Do not paste private records, prompts, credentials, or full settings.
+        For sensitive reports, follow the [security policy](https://github.com/goudaren0528/sybermem/blob/main/SECURITY.md) instead.
   - type: dropdown
     id: platform
     attributes:
-      label: Platform
-      description: Where did you hit this?
+      label: Affected host
       options:
-        - Claude Code (plugin install)
-        - Claude Code / OpenCode (script install)
+        - CLI or Core only
+        - Claude Code
+        - Codex CLI
+        - Codex desktop or IDE
         - OpenCode
-        - Gemini
-        - Codex
+        - Gemini CLI
         - Cursor
         - Kimi
         - Other / not sure
@@ -25,28 +27,58 @@ body:
   - type: input
     id: version
     attributes:
-      label: SyberMem version
-      description: Contents of the root VERSION file, or the installed version.
-      placeholder: "0.1.0"
-  - type: textarea
-    id: what-happened
+      label: SyberMem version or commit
+      description: Use the installed version, the checkout's VERSION or commit, or "unknown" if installation failed.
+      placeholder: "0.9.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: installation
     attributes:
-      label: What happened?
-      description: Describe the bug and what you expected instead.
+      label: Installation method
+      options:
+        - Remote installer
+        - Local install or update script
+        - Plugin or marketplace
+        - Python package or editable checkout
+        - Other / not sure
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: OS, host version and runtime
+      description: Include the host name if you selected Other. Use unknown for unavailable versions.
+      placeholder: macOS arm64, Codex CLI 0.172.0, Python 3.12
     validations:
       required: true
   - type: textarea
     id: repro
     attributes:
       label: Steps to reproduce
-      description: Minimal steps or commands to reproduce.
+      description: Include the starting state, exact steps and whether this is a fresh install or an upgrade.
       placeholder: |
-        1. Run `sybermem ...`
-        2. ...
+        1. Install in a clean profile.
+        2. Start a new session in a test project.
+        3. Open the host's hooks list.
     validations:
       required: true
   - type: textarea
-    id: env
+    id: expected
     attributes:
-      label: Environment
-      description: OS, Python version, and anything else relevant.
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: Include the exact error or exit code if available. Redact paths, account names and private data.
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Optional diagnostics
+      description: Share only relevant, sanitized status fields from sybermem doctor --runtime --format json or the host's diagnostics.
+      render: text

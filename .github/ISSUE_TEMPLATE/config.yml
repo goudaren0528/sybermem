@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security concern privately
+    url: https://github.com/goudaren0528/sybermem/blob/main/SECURITY.md
+    about: Follow the private reporting instructions instead of opening a public issue.
+  - name: Installation and troubleshooting
+    url: https://github.com/goudaren0528/sybermem/blob/main/INSTALL.md
+    about: Check setup and upgrade steps before filing an installation issue.
