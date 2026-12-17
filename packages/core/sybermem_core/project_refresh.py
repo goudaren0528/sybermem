@@ -60,11 +60,19 @@ KNOWN_DIRS: Final = (
     ".sybermem/hooks",
     ".sybermem/templates",
 )
+def _pi_template_root() -> Path:
+    raw = os.environ.get("PI_CODING_AGENT_DIR")
+    agent = Path(raw).expanduser() if raw else Path.home() / ".pi" / "agent"
+    return agent / "sybermem" / "skills" / "sybermem-init-project" / "project-files"
+
+
 GLOBAL_TEMPLATE_PROJECT_FILES: Final = (
     Path.home() / ".claude" / "skills" / "sybermem-init-project" / "project-files",
     Path.home() / ".config" / "opencode" / "skills" / "sybermem-init-project" / "project-files",
     Path.home() / ".agents" / "skills" / "sybermem-init-project" / "project-files",
+    _pi_template_root(),
 )
+HOST_TEMPLATE_INDEX: Final = {"claude": 0, "opencode": 1, "codex": 2, "pi": 3}
 
 
 class FileRefresh(TypedDict, total=False):
@@ -100,8 +108,8 @@ def refresh_project(root: Path, template_roots: tuple[Path, ...] | None = None,
     resolved_root = root.resolve()
     shared_instructions = shared_agent_instructions(resolved_root)
     roots = template_roots if template_roots is not None else discover_template_roots()
-    if template_roots is None and host in {"claude", "opencode", "codex"}:
-        preferred = GLOBAL_TEMPLATE_PROJECT_FILES[("claude", "opencode", "codex").index(host)]
+    if template_roots is None and host in HOST_TEMPLATE_INDEX:
+        preferred = GLOBAL_TEMPLATE_PROJECT_FILES[HOST_TEMPLATE_INDEX[host]]
         if preferred in roots:
             roots = (preferred,)
     templates = _load_templates(roots)
@@ -113,14 +121,14 @@ def refresh_project(root: Path, template_roots: tuple[Path, ...] | None = None,
     claude_hooks = "not_configured"
     claude_hook_health: dict = {"status": "not_configured", "errors": []}
     claude_version = None
-    if host not in {"auto", "claude", "codex", "opencode"}:
+    if host not in {"auto", "claude", "codex", "opencode", "pi"}:
         raise ValueError("Unknown project host")
     if host == "claude" and ".claude/settings.json" not in templates:
         raise ValueError("Claude project template missing; install the Claude skills first")
     if ".claude/settings.json" in templates:
         if host in {"auto", "claude"}:
             claude_version = claude_hook_contract.probe_claude_version() or ()
-        if host in {"codex", "opencode"} or (host == "auto" and not claude_version):
+        if host in {"codex", "opencode", "pi"} or (host == "auto" and not claude_version):
             templates.pop(".claude/settings.json")
 
     _ensure_known_dirs(resolved_root)

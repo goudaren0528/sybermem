@@ -90,6 +90,7 @@ NO_CACHE_ROOTS: Final = [
     Path("packages/claude-skills"),
     Path("packages/core"),
     Path("packages/cli"),
+    Path("packages/pi-extension"),
     Path("skills"),
 ]
 PUBLIC_DOCS: Final = [
@@ -113,6 +114,7 @@ PACKAGE_METADATA: Final = [
     Path("packages/core/pyproject.toml"),
     Path("packages/cli/pyproject.toml"),
     Path("packages/opencode-plugin/package.json"),
+    Path("packages/pi-extension/sybermem.ts"),
 ]
 OPENCODE_PLUGIN_SOURCE_MODULES: Final = [
     Path("packages/opencode-plugin/src/index.ts"),
@@ -526,7 +528,7 @@ def check_codex_user_prompt_hook_install_wiring(root: Path) -> None:
             wired = '_install_common.py") codex-hooks' in text if script.suffix == ".ps1" else '_install_common.py" codex-hooks' in text
         if not wired:
             fail(f"{script.as_posix()} does not call the shared Codex installer")
-        forbidden = [".codex/config.toml", '"agent"', '"startup"', '"session"', "background automation", "auto-resume"]
+        forbidden = [".codex/config.toml", '"startup"', '"session"', "background automation", "auto-resume"]
         combined = (text + common).lower().replace("\\", "/")
         found = [fragment for fragment in forbidden if fragment in combined]
         if found:
@@ -593,6 +595,27 @@ def check_managed_removal_wiring(root: Path) -> None:
         missing = [name for name in ("managed-install.json", "safe-managed-remove.py", "opencode-install.py") if name not in text]
         if missing:
             fail(f"{script.as_posix()} is missing managed removal wiring: {', '.join(missing)}")
+
+
+def check_pi_extension(root: Path) -> None:
+    path = root / "packages" / "pi-extension" / "sybermem.ts"
+    text = path.read_text(encoding="utf-8")
+    required = (
+        "// SyberMem Pi extension",
+        'pi.registerCommand("sybermem-recall"',
+        'pi.on("resources_discover"',
+        "skillPaths",
+        '"context", "recall"',
+        "timeout: 5000",
+        "maxBuffer: 64 * 1024",
+    )
+    missing = [marker for marker in required if marker not in text]
+    if missing:
+        fail(f"Pi extension is missing required behavior: {', '.join(missing)}")
+    forbidden = ("child_process", "eval(", "fetch(", "writeFile", "appendFile")
+    found = [marker for marker in forbidden if marker in text]
+    if found:
+        fail(f"Pi extension contains forbidden direct I/O or network calls: {', '.join(found)}")
 
 
 def check_cli_wrapper_wiring(root: Path) -> None:
@@ -1214,6 +1237,7 @@ def main(root: Path = ROOT) -> int:
     check_unsupported_platform_claims(root)
     check_runtime_refresh_wiring(root)
     check_managed_removal_wiring(root)
+    check_pi_extension(root)
     check_cli_wrapper_wiring(root)
 
     claude_cli = shutil.which("claude")

@@ -19,6 +19,9 @@
     "sybermem_user_prompt.py", "sybermem_session_start.py", "sybermem_session_end.py",
     "sybermem_stop.py", "sybermem_post_compact.py", "_codex_observability.py"
   ],
+  "pi_extension": "extensions/sybermem.ts",
+  "pi_skills_dir": "sybermem/skills",
+  "pi_extension_marker": "// SyberMem Pi extension",
   "opencode_plugin": ".config/opencode/plugins/sybermem.ts",
   "opencode_installer": "opencode-install.py"
 }

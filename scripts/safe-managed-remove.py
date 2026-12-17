@@ -12,6 +12,9 @@ import sys
 from uuid import uuid4
 
 
+PI_EXTENSION_MARKER = "// SyberMem Pi extension"
+
+
 _RMTREE_HAS_DIR_FD = "dir_fd" in inspect.signature(shutil.rmtree).parameters
 
 
@@ -169,6 +172,42 @@ def codex_profile(home: Path) -> Path:
     return profile
 
 
+def pi_agent_dir(home: Path) -> Path:
+    agent = Path(os.environ.get("PI_CODING_AGENT_DIR") or home / ".pi" / "agent").expanduser()
+    if not agent.is_absolute() or ".." in agent.parts:
+        raise ValueError("PI_CODING_AGENT_DIR must be an absolute directory")
+    return agent
+
+
+def _remove_pi(home: Path, manifest: dict) -> None:
+    extension_rel = manifest.get("pi_extension")
+    skills_rel = manifest.get("pi_skills_dir")
+    marker = manifest.get("pi_extension_marker")
+    if extension_rel is None and skills_rel is None and marker is None:
+        return
+    if extension_rel != "extensions/sybermem.ts" or skills_rel != "sybermem/skills" or marker != PI_EXTENSION_MARKER:
+        raise RuntimeError("managed manifest contains an invalid Pi layout")
+    agent = pi_agent_dir(home)
+    skills = agent / skills_rel
+    extension = agent / extension_rel
+    extension_present = extension.exists() or _is_link_or_reparse(extension)
+    if extension_present:
+        _assert_direct_child(extension.parent, extension)
+        if _is_link_or_reparse(extension) or not extension.is_file():
+            raise RuntimeError("refusing to remove unsafe Pi extension path")
+        if not extension.read_text(encoding="utf-8", errors="replace").startswith(marker):
+            raise RuntimeError("refusing to remove a modified Pi extension")
+    for name in [*manifest["skills"], *manifest.get("retired_skills", [])]:
+        remove_child(skills, name)
+    if extension_present:
+        remove_child(extension.parent, extension.name)
+    for path in (skills, skills.parent, agent / "extensions"):
+        try:
+            path.rmdir()
+        except OSError:
+            pass
+
+
 def _owned_codex_command(handler: object, directory: Path, managed: set[str]) -> bool:
     if not isinstance(handler, dict) or handler.get("type") != "command":
         return False
@@ -276,6 +315,7 @@ def uninstall(home: Path, manifest_path: Path) -> None:
     _remove_fixed_plugin(home, manifest)
     if (profile / "hooks.json").is_file():
         write_codex_registry(profile, registry)
+    _remove_pi(home, manifest)
     skill_names = [*manifest["skills"], *manifest.get("retired_skills", [])]
     for root in (home / ".claude" / "skills", home / ".config" / "opencode" / "skills", home / ".agents" / "skills"):
         for name in skill_names:
