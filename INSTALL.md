@@ -159,6 +159,30 @@ has higher precedence than the extension copies. Keep those Codex copies current
 with `--host codex`, use `/sybermem:recall`, or use a clean Gemini profile. The
 installer prints the same warning when it detects this setup.
 
+### Antigravity
+
+Antigravity support uses the installed `agy` CLI to convert the same Gemini
+extension:
+
+```bash
+python scripts/update.py --host antigravity
+```
+
+The plugin is installed at `~/.gemini/config/plugins/sybermem` with 14 skills
+(13 SyberMem skills plus the converted `recall` command) and the opt-in
+`BeforeAgent` hook. Restart `agy` and inspect the plugin/skills list. Use the
+`recall` skill or `/sybermem:recall`; automatic recall remains off unless
+`SYBERMEM_GEMINI_AUTO_RECALL=1` is set.
+
+From a project root:
+
+```bash
+sybermem project refresh --host antigravity --root "." --format json
+```
+
+`agy` 1.5.29 was validated with an isolated HOME for installation, conversion,
+project refresh and uninstall. A live model response remains unverified.
+
 ### OpenCode
 
 For OpenCode plugin installation and lifecycle details, see [`.opencode/INSTALL.md`](.opencode/INSTALL.md).

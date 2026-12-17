@@ -14,6 +14,7 @@ from uuid import uuid4
 
 PI_EXTENSION_MARKER = "// SyberMem Pi extension"
 GEMINI_EXTENSION_NAME = "sybermem"
+ANTIGRAVITY_PLUGIN_NAME = "sybermem"
 
 
 _RMTREE_HAS_DIR_FD = "dir_fd" in inspect.signature(shutil.rmtree).parameters
@@ -213,6 +214,30 @@ def _remove_gemini(home: Path, manifest: dict) -> None:
         pass
 
 
+def _remove_antigravity(home: Path, manifest: dict) -> None:
+    plugin_rel = manifest.get("antigravity_plugin_dir")
+    name = manifest.get("antigravity_plugin_name")
+    if plugin_rel is None and name is None:
+        return
+    if plugin_rel != ".gemini/config/plugins/sybermem" or name != ANTIGRAVITY_PLUGIN_NAME:
+        raise RuntimeError("managed manifest contains an invalid Antigravity layout")
+    target = home / plugin_rel
+    if target.exists() or _is_link_or_reparse(target):
+        if target.is_symlink() or not target.is_dir():
+            raise RuntimeError("refusing to remove unsafe Antigravity plugin path")
+        try:
+            data = json.loads((target / "plugin.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise RuntimeError("refusing to remove a custom Antigravity plugin") from exc
+        if data.get("name") != ANTIGRAVITY_PLUGIN_NAME:
+            raise RuntimeError("refusing to remove a custom Antigravity plugin")
+        remove_child(target.parent, target.name)
+    try:
+        target.parent.rmdir()
+    except OSError:
+        pass
+
+
 def _remove_pi(home: Path, manifest: dict) -> None:
     extension_rel = manifest.get("pi_extension")
     skills_rel = manifest.get("pi_skills_dir")
@@ -351,6 +376,7 @@ def uninstall(home: Path, manifest_path: Path) -> None:
         write_codex_registry(profile, registry)
     _remove_pi(home, manifest)
     _remove_gemini(home, manifest)
+    _remove_antigravity(home, manifest)
     skill_names = [*manifest["skills"], *manifest.get("retired_skills", [])]
     for root in (home / ".claude" / "skills", home / ".config" / "opencode" / "skills", home / ".agents" / "skills"):
         for name in skill_names:
