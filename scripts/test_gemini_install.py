@@ -56,3 +56,12 @@ def test_gemini_home_honors_custom_profile(tmp_path, monkeypatch):
     monkeypatch.setenv("GEMINI_CLI_HOME", "relative/path")
     with pytest.raises(ValueError, match="absolute"):
         INSTALL["gemini_home"](tmp_path / "home")
+
+
+def test_gemini_install_warns_when_codex_skills_take_precedence(tmp_path, capsys):
+    home = tmp_path / "home"
+    (home / ".agents/skills/sybermem-search").mkdir(parents=True)
+    INSTALL["_install_gemini"](ROOT, home, ROOT / "scripts/safe-managed-remove.py")
+    output = capsys.readouterr().out
+    assert "Gemini may prefer those Codex copies" in output
+    assert "1 SyberMem skills" in output
