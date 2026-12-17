@@ -1,0 +1,15 @@
+description = "Read-only SyberMem recall for the current project."
+prompt = """
+Perform a read-only SyberMem lookup for this request:
+
+{{args}}
+
+Resolve the current project root and run the installed SyberMem CLI:
+
+- macOS/Linux: "$HOME/.claude/sybermem/cli/sybermem" context recall --query "<request>" --format markdown
+- Windows: "%USERPROFILE%\\.claude\\sybermem\\cli\\sybermem.cmd" context recall --query "<request>" --format markdown
+
+If the command reports no reliable recall, say so and do not invent memory.
+If it returns records, cite the record IDs and separate current guidance from
+historical or superseded decisions. Do not create, modify or delete records.
+"""

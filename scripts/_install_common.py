@@ -20,6 +20,7 @@ SKILLS: Final = (
 )
 RETIRED_SKILLS: Final = ("sybermem-phase-confirm", "sybermem-team-publish", "sybermem-team-summary", "sybermem-link")
 PI_EXTENSION_MARKER: Final = "// SyberMem Pi extension"
+GEMINI_EXTENSION_NAME: Final = "sybermem"
 # (event, source file, installed name, statusMessage shown in Codex UI, additionalContextLimit)
 # statusMessage is Codex's per-handler UI status line — the one visibility channel that
 # is reliably rendered in Codex Desktop, so the wording tells the user SyberMem is
@@ -73,6 +74,49 @@ def pi_agent_dir(home: Path) -> Path:
     if not path.is_absolute() or ".." in path.parts:
         raise ValueError("PI_CODING_AGENT_DIR must be an absolute path without '..'")
     return path
+
+
+def gemini_home(home: Path) -> Path:
+    raw = os.environ.get("GEMINI_CLI_HOME")
+    path = Path(raw).expanduser() if raw else home
+    if not path.is_absolute() or ".." in path.parts:
+        raise ValueError("GEMINI_CLI_HOME must be an absolute path without '..'")
+    return path
+
+
+def _install_gemini(root: Path, home: Path, remover: Path) -> None:
+    source = root / "packages" / "gemini-extension"
+    manifest = json.loads((source / "gemini-extension.json").read_text(encoding="utf-8"))
+    if manifest.get("name") != GEMINI_EXTENSION_NAME or manifest.get("metadata", {}).get("managedBy") != "sybermem":
+        raise RuntimeError("Invalid managed Gemini extension source")
+    if not (source / "GEMINI.md").is_file() or not (source / "skills").is_dir():
+        raise FileNotFoundError("Gemini extension is missing GEMINI.md or skills")
+    extensions = gemini_home(home) / ".gemini" / "extensions"
+    target = extensions / GEMINI_EXTENSION_NAME
+    registry = runpy.run_path(str(remover))
+    registry["_assert_no_linked_ancestor"](target)
+    extensions.mkdir(parents=True, exist_ok=True)
+    exists = target.exists() or target.is_symlink()
+    if exists:
+        if target.is_symlink() or not target.is_dir():
+            raise RuntimeError("refusing to replace unsafe Gemini extension path")
+        existing = target / "gemini-extension.json"
+        try:
+            existing_data = json.loads(existing.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise RuntimeError("refusing to replace a custom Gemini extension") from exc
+        if existing_data.get("name") != GEMINI_EXTENSION_NAME or existing_data.get("metadata", {}).get("managedBy") != "sybermem":
+            raise RuntimeError("refusing to replace a custom Gemini extension")
+    temporary = extensions / f".sybermem-{uuid4().hex}.tmp"
+    try:
+        shutil.copytree(source, temporary)
+        if exists:
+            _remove_managed(extensions, GEMINI_EXTENSION_NAME, remover)
+        os.replace(temporary, target)
+    finally:
+        if temporary.exists():
+            shutil.rmtree(temporary)
+    print("  [Gemini] Installed SyberMem extension. Restart Gemini, then use /skills or /sybermem:recall.")
 
 
 def _install_pi(root: Path, home: Path, remover: Path) -> None:
@@ -184,19 +228,21 @@ def _install_runtime(root: Path, home: Path, *, deploy_hooks: bool = True) -> No
 
 def install_from_checkout(root: Path, opencode_major: str | None = None, *, host: str = "all") -> None:
     """Refresh the shared runtime and selected user-level integrations."""
-    if host not in {"all", "claude", "codex", "opencode", "pi"}:
+    if host not in {"all", "claude", "codex", "opencode", "pi", "gemini"}:
         raise ValueError("Unknown installation host")
     home = Path.home()
     remover = root / "scripts" / "safe-managed-remove.py"
     _sync_skills(root / "packages" / "claude-skills", home, remover, host)
-    _install_runtime(root, home, deploy_hooks=host != "pi")
+    _install_runtime(root, home, deploy_hooks=host not in {"pi", "gemini"})
     if host in ("all", "codex"):
         _install_codex_hooks(root, home)
     if host in ("all", "opencode"):
         subprocess.run([sys.executable, str(root / "scripts" / "opencode-install.py"), "install", "--root", str(root), "--home", str(home), *(["--opencode-major", opencode_major] if opencode_major else [])], check=True)
     if host == "pi":
         _install_pi(root, home, remover)
-    runtime_label = "Global runtime deployed" if host == "pi" else "Global hook runtime deployed"
+    if host == "gemini":
+        _install_gemini(root, home, remover)
+    runtime_label = "Global runtime deployed" if host in {"pi", "gemini"} else "Global hook runtime deployed"
     print(f"  [SyberMem] {runtime_label}; project settings NOT migrated. "
           "Run `sybermem project refresh` inside each project. Host acceptance remains unverified.")
     if host != "all":

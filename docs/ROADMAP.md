@@ -18,7 +18,6 @@ These clients are candidates, **not currently verified integrations**. A client 
 
 | Client | First use case to verify |
 |---|---|
-| Gemini CLI | Discover the integration and read a decision created outside Gemini. |
 | Antigravity | Query the active project's history without mixing in a sibling project. |
 | DeepSeek Harness | Confirm the target runtime and use its documented extension interface to retrieve a record. |
 
@@ -26,6 +25,11 @@ Pi 1.9.1 now has an opt-in read-only integration through `--host pi`. It install
 dedicated extension and skills under `~/.pi/agent/` and supports `/sybermem-recall`
 without changing Codex or Claude settings. Automatic prompt-time delivery for Pi
 remains planned.
+
+Gemini CLI 0.74.0 now has an opt-in extension at
+`~/.gemini/extensions/sybermem` through `--host gemini`. It bundles all 13 skills
+and a read-only `/sybermem:recall` command. Automatic `BeforeAgent` delivery is
+planned as a separate step.
 
 ## Search quality and speed
 

@@ -122,6 +122,33 @@ managed Pi extension and skills while preserving project `.sybermem/` history.
 Pi 1.9.1 was tested with an isolated agent directory and RPC command discovery. A
 real model response and automatic delivery remain unverified.
 
+### Gemini CLI
+
+Gemini CLI support is opt-in and does not modify Claude Code, Codex, OpenCode or
+Pi files:
+
+```bash
+python scripts/update.py --host gemini
+export PATH="$HOME/.claude/sybermem/cli:$PATH"
+sybermem version
+```
+
+In the target project root:
+
+```bash
+sybermem project refresh --host gemini --root "." --format json
+```
+
+The installer copies the dedicated extension to
+`~/.gemini/extensions/sybermem` (or `$GEMINI_CLI_HOME/.gemini/extensions/sybermem`).
+Restart Gemini CLI and run `/skills list`; all 13 skills are bundled with the
+extension. Use `/sybermem:recall <question>` for a read-only lookup. Automatic
+`BeforeAgent` injection is not enabled yet. A global uninstall removes only the
+managed extension and preserves other extensions and project history.
+
+Gemini CLI 0.74.0 was validated with `extensions validate`, isolated installation
+and `skills list`. A live model response remains unverified.
+
 ### OpenCode
 
 For OpenCode plugin installation and lifecycle details, see [`.opencode/INSTALL.md`](.opencode/INSTALL.md).

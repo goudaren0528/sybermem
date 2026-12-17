@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Copy packaged Claude skills into the plugin-facing skills tree."""
+"""Copy packaged skills into the Claude/Codex/OpenCode and Gemini mirrors."""
 from __future__ import annotations
 
 import shutil
@@ -12,6 +12,7 @@ from uuid import uuid4
 ROOT = Path(__file__).resolve().parent.parent
 SOURCE_ROOT = ROOT / "packages" / "claude-skills"
 TARGET_ROOT = ROOT / "skills"
+GEMINI_TARGET_ROOT = ROOT / "packages" / "gemini-extension" / "skills"
 
 
 def iter_top_level_skill_dirs(source_root: Path) -> list[Path]:
@@ -40,10 +41,10 @@ def main() -> int:
     if not SOURCE_ROOT.is_dir():
         raise SystemExit(f"Missing source skill tree: {SOURCE_ROOT}")
 
-    TARGET_ROOT.mkdir(exist_ok=True)
-
-    for source_dir in iter_top_level_skill_dirs(SOURCE_ROOT):
-        sync_skill_dir(source_dir, TARGET_ROOT)
+    for target_root in (TARGET_ROOT, GEMINI_TARGET_ROOT):
+        target_root.mkdir(parents=True, exist_ok=True)
+        for source_dir in iter_top_level_skill_dirs(SOURCE_ROOT):
+            sync_skill_dir(source_dir, target_root)
 
     return 0
 

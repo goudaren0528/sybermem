@@ -13,6 +13,7 @@ from uuid import uuid4
 
 
 PI_EXTENSION_MARKER = "// SyberMem Pi extension"
+GEMINI_EXTENSION_NAME = "sybermem"
 
 
 _RMTREE_HAS_DIR_FD = "dir_fd" in inspect.signature(shutil.rmtree).parameters
@@ -179,6 +180,39 @@ def pi_agent_dir(home: Path) -> Path:
     return agent
 
 
+def gemini_home(home: Path) -> Path:
+    path = Path(os.environ.get("GEMINI_CLI_HOME") or home).expanduser()
+    if not path.is_absolute() or ".." in path.parts:
+        raise ValueError("GEMINI_CLI_HOME must be an absolute directory")
+    return path
+
+
+def _remove_gemini(home: Path, manifest: dict) -> None:
+    extension_rel = manifest.get("gemini_extension_dir")
+    name = manifest.get("gemini_extension_name")
+    if extension_rel is None and name is None:
+        return
+    if extension_rel != ".gemini/extensions/sybermem" or name != GEMINI_EXTENSION_NAME:
+        raise RuntimeError("managed manifest contains an invalid Gemini layout")
+    root = gemini_home(home)
+    target = root / extension_rel
+    if target.exists() or _is_link_or_reparse(target):
+        if target.is_symlink() or not target.is_dir():
+            raise RuntimeError("refusing to remove unsafe Gemini extension path")
+        manifest_path = target / "gemini-extension.json"
+        try:
+            data = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise RuntimeError("refusing to remove a custom Gemini extension") from exc
+        if data.get("name") != GEMINI_EXTENSION_NAME or data.get("metadata", {}).get("managedBy") != "sybermem":
+            raise RuntimeError("refusing to remove a custom Gemini extension")
+        remove_child(target.parent, target.name)
+    try:
+        target.parent.rmdir()
+    except OSError:
+        pass
+
+
 def _remove_pi(home: Path, manifest: dict) -> None:
     extension_rel = manifest.get("pi_extension")
     skills_rel = manifest.get("pi_skills_dir")
@@ -316,6 +350,7 @@ def uninstall(home: Path, manifest_path: Path) -> None:
     if (profile / "hooks.json").is_file():
         write_codex_registry(profile, registry)
     _remove_pi(home, manifest)
+    _remove_gemini(home, manifest)
     skill_names = [*manifest["skills"], *manifest.get("retired_skills", [])]
     for root in (home / ".claude" / "skills", home / ".config" / "opencode" / "skills", home / ".agents" / "skills"):
         for name in skill_names:

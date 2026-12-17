@@ -42,13 +42,13 @@ If the user explicitly wants a durable conclusion artifact, route to `/sybermem-
 
 Use user-facing language when explaining the modes:
 
-- `/sybermem-resume` or `/sybermem-resume fast`  
+- `/sybermem-resume` or `/sybermem-resume fast`
   Short restart brief. Show only the current phase, the latest meaningful progress, the main risk, the recommended next action, and why that action is the best next step.
 
-- `/sybermem-resume standard`  
+- `/sybermem-resume standard`
   Default handoff brief. Include the fast view plus a bit more trust context, such as whether a digest already covers the current phase and which open issue or unresolved question most affects the next step.
 
-- `/sybermem-resume deep`  
+- `/sybermem-resume deep`
   Still bounded, but more deliberate. Show the same current-state fields plus the most useful read targets for deeper follow-up. Deep mode points the user to the right records or digests. It does not auto-read or dump the full history.
 
 ## Required Output
