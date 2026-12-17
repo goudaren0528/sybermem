@@ -13,7 +13,7 @@ def main() -> int:
     print("=== SyberMem Python Update ===")
     parser = argparse.ArgumentParser()
     parser.add_argument("--opencode-major", choices=("1", "2"))
-    parser.add_argument("--host", choices=("all", "claude", "codex", "opencode", "pi"), default="all")
+    parser.add_argument("--host", choices=("all", "claude", "codex", "opencode", "pi", "gemini"), default="all")
     args = parser.parse_args()
     install_from_checkout(root, args.opencode_major, host=args.host)
     print("=== Update Complete ===")

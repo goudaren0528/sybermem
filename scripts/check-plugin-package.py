@@ -91,6 +91,7 @@ NO_CACHE_ROOTS: Final = [
     Path("packages/core"),
     Path("packages/cli"),
     Path("packages/pi-extension"),
+    Path("packages/gemini-extension"),
     Path("skills"),
 ]
 PUBLIC_DOCS: Final = [
@@ -115,6 +116,9 @@ PACKAGE_METADATA: Final = [
     Path("packages/cli/pyproject.toml"),
     Path("packages/opencode-plugin/package.json"),
     Path("packages/pi-extension/sybermem.ts"),
+    Path("packages/gemini-extension/gemini-extension.json"),
+    Path("packages/gemini-extension/GEMINI.md"),
+    Path("packages/gemini-extension/commands/sybermem/recall.toml"),
 ]
 OPENCODE_PLUGIN_SOURCE_MODULES: Final = [
     Path("packages/opencode-plugin/src/index.ts"),
@@ -277,32 +281,33 @@ def distribution_script_text(root: Path, script: Path) -> str:
 
 def check_skill_tree_parity(root: Path) -> list[str]:
     source_root = root / "packages" / "claude-skills"
-    plugin_root = root / "skills"
     source_names = skill_names(source_root)
-    plugin_names = skill_names(plugin_root)
-    if source_names != plugin_names:
-        fail(
-            "Skill directory mismatch between packages/claude-skills and skills:\n"
-            f"  source={source_names}\n"
-            f"  plugin={plugin_names}"
-        )
-
-    for skill_name in source_names:
-        source_dir = source_root / skill_name
-        plugin_dir = plugin_root / skill_name
-        source_files = relative_files(source_dir)
-        plugin_files = relative_files(plugin_dir)
-        if source_files != plugin_files:
+    for mirror in (Path("skills"), Path("packages/gemini-extension/skills")):
+        mirror_root = root / mirror
+        mirror_names = skill_names(mirror_root)
+        if source_names != mirror_names:
             fail(
-                f"Skill file mismatch for {skill_name}:\n"
-                f"  source={','.join(path.as_posix() for path in source_files)}\n"
-                f"  plugin={','.join(path.as_posix() for path in plugin_files)}"
+                f"Skill directory mismatch between packages/claude-skills and {mirror}:\n"
+                f"  source={source_names}\n"
+                f"  mirror={mirror_names}"
             )
-        for relative_path in source_files:
-            source_file = source_dir / relative_path
-            plugin_file = plugin_dir / relative_path
-            if source_file.read_bytes() != plugin_file.read_bytes():
-                fail(f"Skill mirror content differs: {rel(plugin_file, root)} != {rel(source_file, root)}")
+
+        for skill_name in source_names:
+            source_dir = source_root / skill_name
+            mirror_dir = mirror_root / skill_name
+            source_files = relative_files(source_dir)
+            mirror_files = relative_files(mirror_dir)
+            if source_files != mirror_files:
+                fail(
+                    f"Skill file mismatch for {skill_name} in {mirror}:\n"
+                    f"  source={','.join(path.as_posix() for path in source_files)}\n"
+                    f"  mirror={','.join(path.as_posix() for path in mirror_files)}"
+                )
+            for relative_path in source_files:
+                source_file = source_dir / relative_path
+                mirror_file = mirror_dir / relative_path
+                if source_file.read_bytes() != mirror_file.read_bytes():
+                    fail(f"Skill mirror content differs: {rel(mirror_file, root)} != {rel(source_file, root)}")
 
     return source_names
 
@@ -616,6 +621,20 @@ def check_pi_extension(root: Path) -> None:
     found = [marker for marker in forbidden if marker in text]
     if found:
         fail(f"Pi extension contains forbidden direct I/O or network calls: {', '.join(found)}")
+
+
+def check_gemini_extension(root: Path) -> None:
+    base = root / "packages" / "gemini-extension"
+    manifest = json.loads((base / "gemini-extension.json").read_text(encoding="utf-8"))
+    if manifest.get("name") != "sybermem" or manifest.get("contextFileName") != "GEMINI.md":
+        fail("Gemini extension manifest must name sybermem and load GEMINI.md")
+    if manifest.get("metadata", {}).get("managedBy") != "sybermem":
+        fail("Gemini extension manifest is missing the managedBy marker")
+    if (base / "hooks" / "hooks.json").exists():
+        fail("Gemini extension must not load the Claude-specific root hooks in this phase")
+    command = (base / "commands" / "sybermem" / "recall.toml").read_text(encoding="utf-8")
+    if "context recall" not in command or "read-only" not in command.lower():
+        fail("Gemini recall command must be a read-only context recall instruction")
 
 
 def check_cli_wrapper_wiring(root: Path) -> None:
@@ -1167,6 +1186,7 @@ VERSION_JSON_FILES: Final = [
     Path(".cursor-plugin/plugin.json"),
     Path(".kimi-plugin/plugin.json"),
     Path("gemini-extension.json"),
+    Path("packages/gemini-extension/gemini-extension.json"),
 ]
 
 
@@ -1238,6 +1258,7 @@ def main(root: Path = ROOT) -> int:
     check_runtime_refresh_wiring(root)
     check_managed_removal_wiring(root)
     check_pi_extension(root)
+    check_gemini_extension(root)
     check_cli_wrapper_wiring(root)
 
     claude_cli = shutil.which("claude")

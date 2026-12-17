@@ -1,6 +1,8 @@
 # Gemini Tool Mapping
 
-- Resolve project root → use the current working directory and file inspection
-- Diagnose SyberMem state → `/sybermem:using-sybermem`
-- Refresh project files → `/sybermem:update` or `/sybermem:init-project`
-- Session guidance → loaded through `GEMINI.md`
+- Install the dedicated extension with `python scripts/update.py --host gemini`.
+- Resolve the project root from the current workspace and `.sybermem/`.
+- List available skills with `/skills list`; activate one by name when needed.
+- Refresh project files with the `sybermem-init-project` or `sybermem-update` skill.
+- Use `/sybermem:recall <question>` for a read-only lookup.
+- Session guidance is loaded from the extension's `GEMINI.md`.

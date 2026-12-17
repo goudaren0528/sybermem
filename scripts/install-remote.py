@@ -16,7 +16,7 @@ def main() -> int:
     """Download and install SyberMem without spawning PowerShell."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--opencode-major", choices=("1", "2"))
-    parser.add_argument("--host", choices=("all", "claude", "codex", "opencode", "pi"), default="all")
+    parser.add_argument("--host", choices=("all", "claude", "codex", "opencode", "pi", "gemini"), default="all")
     args = parser.parse_args()
     print("=== SyberMem Remote Python Install ===")
     with urllib.request.urlopen(REPO_ZIP) as response:

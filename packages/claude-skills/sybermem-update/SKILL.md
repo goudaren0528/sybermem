@@ -61,7 +61,7 @@ Normalize the user-confirmed target to an absolute path before running the comma
 show that normalized path and reconfirm if it differs from the intended scope.
 Compare returned `root` using that same normalized target. These checks do not prove
 model consumption. For a single-host update, use `python scripts/update.py --host codex`
-from a trusted checkout, substituting `claude`, `opencode` or `pi` as appropriate. Append
+from a trusted checkout, substituting `claude`, `opencode`, `pi` or `gemini` as appropriate. Append
 the same `--host` argument to project refresh once verified in `--help`. Do not
 install other hosts or repair Claude settings when Claude was not selected.
 

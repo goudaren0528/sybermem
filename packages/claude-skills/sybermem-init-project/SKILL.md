@@ -93,7 +93,7 @@ Normalize the user-confirmed target to an absolute path before running the comma
 show that normalized path and reconfirm if it differs from the intended scope.
 Compare returned `root` using that same normalized target. These checks do not prove
 model consumption. For a single-host setup, append `--host codex`, `--host claude`,
-`--host opencode` or `--host pi` to the refresh command after verifying the flag in `--help`.
+`--host opencode`, `--host pi` or `--host gemini` to the refresh command after verifying the flag in `--help`.
 When `claude_hooks` is `not_configured`, do not add or repair Claude settings for
 another host. This is not a Claude installation success signal.
 

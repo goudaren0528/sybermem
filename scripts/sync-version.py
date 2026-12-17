@@ -36,6 +36,7 @@ JSON_FILES = [
     ROOT / ".cursor-plugin" / "plugin.json",
     ROOT / ".kimi-plugin" / "plugin.json",
     ROOT / "gemini-extension.json",
+    ROOT / "packages" / "gemini-extension" / "gemini-extension.json",
 ]
 
 PY_CONST_FILES = [

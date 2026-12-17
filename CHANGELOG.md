@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.12.0 - 2026-12-17
+
+### Added
+- Gemini CLI 0.74.0 support through `--host gemini`: a dedicated extension under `~/.gemini/extensions/sybermem` with all 13 skills, `GEMINI.md`, `/sybermem:recall`, project refresh, and managed uninstall. Automatic `BeforeAgent` injection is deferred.
+
 ## 0.11.0 - 2026-12-17
 
 ### Added

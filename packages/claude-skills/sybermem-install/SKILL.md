@@ -1,6 +1,6 @@
 ---
 name: sybermem-install
-description: Use when a new user wants to install the complete SyberMem system from inside an agent conversation for the first time, on a machine that has no SyberMem CLI, plugin, hooks, or other SyberMem skills yet. Orchestrates the official remote install script, verifies the selected hosts (Claude Code / OpenCode / Codex, optional Pi) are ready, then initializes the current project. Triggers on "install sybermem", "安装 sybermem", "一键安装 sybermem", "setup sybermem from scratch".
+description: Use when a new user wants to install the complete SyberMem system from inside an agent conversation for the first time, on a machine that has no SyberMem CLI, plugin, hooks, or other SyberMem skills yet. Orchestrates the official remote install script, verifies the selected hosts (Claude Code / OpenCode / Codex, optional Pi or Gemini CLI) are ready, then initializes the current project. Triggers on "install sybermem", "安装 sybermem", "一键安装 sybermem", "setup sybermem from scratch".
 ---
 
 # sybermem-install Skill
@@ -29,6 +29,10 @@ inside a project — initializes that project's `.sybermem/`.
 Pi is opt-in: run `python scripts/update.py --host pi` from the checkout. It installs
 a dedicated Pi extension and skills under `~/.pi/agent/` without changing Codex or
 Claude settings. Use `/sybermem-recall <question>` for a read-only lookup.
+
+Gemini CLI is also opt-in: run `python scripts/update.py --host gemini`. It installs
+the dedicated extension under `~/.gemini/extensions/sybermem` with all 13 skills and
+`/sybermem:recall`, without changing other client settings.
 
 **When to run:** on a brand-new machine, or one that has this skill but nothing else
 of SyberMem yet. To *refresh* an already-installed machine, use `/sybermem-update`

@@ -54,7 +54,7 @@ sybermem search "catalog cache" --format json
 
 ### Install skills and initialize a new project
 
-Choose a client in the **SyberMem checkout**. The examples use Codex; substitute `claude`, `opencode` or `pi` for another client. `--host all` installs Claude Code, OpenCode and Codex; Pi uses the independent `--host pi` path and does not rewrite Codex or Claude settings. Clients share the runtime under `~/.claude/sybermem/cli`; Codex or Pi does not require Claude Code. Back up custom settings first. The `PATH` change below lasts only for this terminal session.
+Choose a client in the **SyberMem checkout**. The examples use Codex; substitute `claude`, `opencode`, `pi` or `gemini` for another client. `--host all` installs Claude Code, OpenCode and Codex; Pi and Gemini CLI use the independent `--host pi` / `--host gemini` paths and do not rewrite other client settings. Clients share the runtime under `~/.claude/sybermem/cli`; Codex, Pi or Gemini does not require Claude Code. Back up custom settings first. The `PATH` change below lasts only for this terminal session.
 
 **macOS / Linux**
 
@@ -88,11 +88,13 @@ These are the user-level skills installed by the scripts. For plugin installatio
 | Codex | `$sybermem-init-project` | `$sybermem-record` | `$sybermem-resume` | `$sybermem-search` |
 | OpenCode | `sybermem-init-project` | `sybermem-record` | `sybermem-resume` | `sybermem-search` |
 | Pi | `/skill:sybermem-init-project` | `/skill:sybermem-record` | `/skill:sybermem-resume` | `/skill:sybermem-search` or `/sybermem-recall` |
+| Gemini CLI | `sybermem-init-project` skill | `sybermem-record` skill | `sybermem-resume` skill | `/sybermem:recall` or `sybermem-search` skill |
 
 - **Claude Code:** check project settings with `claude doctor`. Version 2.1.348 reported no invalid hook types for the four generated handlers in isolation. Verify execution in a Git repository and avoid loading duplicate plugin hooks.
 - **Codex:** CLI 0.172.0 discovered 13 skills and five hooks in an isolated installation. Inspect `/skills` and `/hooks`. Trust only definitions you have reviewed. Discovery does not prove execution. See the [Codex guide](.codex/INSTALL.md).
 - **OpenCode:** ask for a skill by name. Automatic recall requires the plugin for your host version. Restart, verify loading, then try a known record. See the [OpenCode guide](.opencode/INSTALL.md).
 - **Pi:** version 1.9.1 discovered all 13 skills and the read-only `/sybermem-recall` command. Prompt-time injection is not automatic yet. The extension and dedicated skills live under `~/.pi/agent/` and do not install Codex or Claude configuration.
+- **Gemini CLI:** version 0.74.0 validated, installed and discovered all 13 skills in an isolated profile. The extension lives at `~/.gemini/extensions/sybermem`; use `/skills list` or `/sybermem:recall <question>`. Automatic Hook injection is not enabled yet.
 
 ## Everyday commands
 
