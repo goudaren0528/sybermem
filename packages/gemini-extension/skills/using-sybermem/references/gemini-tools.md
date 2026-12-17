@@ -5,4 +5,5 @@
 - List available skills with `/skills list`; activate one by name when needed.
 - Refresh project files with the `sybermem-init-project` or `sybermem-update` skill.
 - Use `/sybermem:recall <question>` for a read-only lookup.
+- Automatic `BeforeAgent` recall is opt-in with `SYBERMEM_GEMINI_AUTO_RECALL=1`.
 - Session guidance is loaded from the extension's `GEMINI.md`.

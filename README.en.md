@@ -94,7 +94,7 @@ These are the user-level skills installed by the scripts. For plugin installatio
 - **Codex:** CLI 0.172.0 discovered 13 skills and five hooks in an isolated installation. Inspect `/skills` and `/hooks`. Trust only definitions you have reviewed. Discovery does not prove execution. See the [Codex guide](.codex/INSTALL.md).
 - **OpenCode:** ask for a skill by name. Automatic recall requires the plugin for your host version. Restart, verify loading, then try a known record. See the [OpenCode guide](.opencode/INSTALL.md).
 - **Pi:** version 1.9.1 discovered all 13 skills and the read-only `/sybermem-recall` command. Prompt-time injection is not automatic yet. The extension and dedicated skills live under `~/.pi/agent/` and do not install Codex or Claude configuration.
-- **Gemini CLI:** version 0.74.0 validated, installed and discovered all 13 skills in an isolated profile. The extension lives at `~/.gemini/extensions/sybermem`; use `/skills list` or `/sybermem:recall <question>`. Automatic Hook injection is not enabled yet. When Codex is also installed, `~/.agents/skills/sybermem-*` may take precedence over the extension copies; the installer reports this.
+- **Gemini CLI:** version 0.74.0 validated, installed and discovered all 13 skills in an isolated profile. The extension lives at `~/.gemini/extensions/sybermem`; use `/skills list` or `/sybermem:recall <question>`. The `BeforeAgent` automatic recall hook is opt-in: set `SYBERMEM_GEMINI_AUTO_RECALL=1` to enable it. When Codex is also installed, `~/.agents/skills/sybermem-*` may take precedence over the extension copies; the installer reports this.
 
 ## Everyday commands
 

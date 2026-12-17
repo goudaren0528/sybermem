@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "BeforeAgent": [
+      {
+        "hooks": [
+          {
+            "name": "sybermem-recall",
+            "type": "command",
+            "command": "node \"${extensionPath}/hooks/before_agent.js\"",
+            "timeout": 7000
+          }
+        ]
+      }
+    ]
+  }
+}

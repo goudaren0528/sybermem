@@ -1,12 +1,20 @@
 {
   "name": "sybermem",
   "description": "Read-only project memory and decision lookup for Gemini CLI",
-  "version": "0.12.1",
+  "version": "0.13.0",
   "author": "goudaren0528",
   "homepage": "https://github.com/goudaren0528/sybermem",
   "repository": "https://github.com/goudaren0528/sybermem",
   "license": "MIT",
   "contextFileName": "GEMINI.md",
+  "settings": [
+    {
+      "name": "Enable automatic SyberMem recall",
+      "description": "Set to 1 to enable the read-only BeforeAgent recall hook.",
+      "envVar": "SYBERMEM_GEMINI_AUTO_RECALL",
+      "sensitive": false
+    }
+  ],
   "metadata": {
     "system": "SyberMem",
     "category": "project-memory",
