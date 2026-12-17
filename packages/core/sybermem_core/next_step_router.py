@@ -55,7 +55,7 @@ def compute_phase_state(root: Path) -> str:
     return "current"
 
 
-def _count_commits_since_last_record(root: Path) -> int:
+def count_commits_since_last_record(root: Path) -> int:
     """Count git commits since the most recent record file date."""
     latest_date = ""
     syb = root / ".sybermem"
@@ -104,7 +104,7 @@ def recommend_next_step(root: Path) -> dict[str, str]:
         phase_digest=phase_digest,
         theme_digest=theme_digest,
         phase_state=phase_state,
-        commit_gap=_count_commits_since_last_record(root),
+        commit_gap=count_commits_since_last_record(root),
         backlog_uncovered=backlog["uncovered"],
         backlog_total=backlog["total_records"],
     )
@@ -128,26 +128,17 @@ def recommend_next_step_read_only(
         backlog_uncovered = _bl["uncovered"] if backlog_uncovered is None else backlog_uncovered
         backlog_total = _bl["total_records"] if backlog_total is None else backlog_total
 
-    # 0) If phase-index is missing or not yet analyzed, recommend phase-analyze first
-    if phase_state == "stale":
+    # 0) Phase analysis is a structural maintenance action, not a prerequisite for
+    # everyday resume/find/remember work. Keep it as the first step only when the
+    # project has no usable memory state yet. When records or digests exist, a stale
+    # phase index lowers resume freshness/confidence but must not block the next action.
+    if phase_state is None:
+        phase_state = compute_phase_state(root)
+    has_usable_state = bool(backlog_total > 0 or phase_digest or theme_digest)
+    if phase_state != "current" and not has_usable_state:
         return {
             "action": "/sybermem-phase-analyze",
-            "reason": "The project phase index is stale relative to newer project memory. Run phase analysis to refresh the structural foundation."
-        }
-    phase_index_path = root / ".sybermem" / "analysis" / "phase-index.md"
-    if phase_index_path.is_file():
-        text = phase_index_path.read_text(encoding="utf-8")
-        for line in text.splitlines():
-            if line.startswith("- status:") and line.split(":", 1)[1].strip() == "not_yet_analyzed":
-                return {
-                    "action": "/sybermem-phase-analyze",
-                    "reason": "The project phase index has not been analyzed yet. Run phase analysis to build the structural foundation."
-                }
-                break
-    else:
-        return {
-            "action": "/sybermem-phase-analyze",
-            "reason": "No phase index exists. Run phase analysis to build the structural foundation."
+            "reason": _phase_analysis_reason(root, phase_state),
         }
 
     # 1) record > digest
@@ -186,3 +177,16 @@ def recommend_next_step_read_only(
         "action": "/sybermem-summary",
         "reason": "Project memory is in a healthy state; review the current summary for context."
     }
+
+
+def _phase_analysis_reason(root: Path, phase_state: str) -> str:
+    phase_index = root / ".sybermem" / "analysis" / "phase-index.md"
+    if not phase_index.is_file():
+        return "No phase index exists. Run phase analysis to build the structural foundation."
+    text = phase_index.read_text(encoding="utf-8")
+    for line in text.splitlines():
+        if line.startswith("- status:") and line.split(":", 1)[1].strip() == "not_yet_analyzed":
+            return "The project phase index has not been analyzed yet. Run phase analysis when you need phase-aware summaries."
+    if phase_state == "stale":
+        return "The project phase index is stale relative to newer project memory. Run phase analysis when you need phase-aware summaries."
+    return "The project phase index is unavailable. Run phase analysis when you need phase-aware summaries."

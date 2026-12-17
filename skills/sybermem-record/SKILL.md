@@ -123,6 +123,15 @@ If the managed natural-language record-intent capture seems unavailable in a Cla
 
 7. **Clear record intent state.** If `.sybermem/.record-intent.json` exists, delete it only after the new record and both index commands succeed.
 
+8. **Return a compact receipt.** After verification, report one short receipt:
+
+   ```text
+   Saved <record_id> (<type>): <key_conclusion>.
+   Index rebuilt and checked. Path: .sybermem/<type>/<file>.md
+   ```
+
+   Keep the receipt to those facts. Do not paste the record body or raw conversation.
+
 ### Update an existing relation
 
 Use this path only when the request is to add, correct, or confirm a relation between existing records. It is not permission to edit unrelated frontmatter, body content, or target records.
@@ -194,6 +203,7 @@ Keep norms scarce and testable. "Keep the architecture clean" is not a norm. "Al
 This skill is complete only when the selected path reaches its terminal condition:
 
 - **Create:** the new canonical record exists with generated `record_id`, `key_conclusion`, and `topics`; project index build/check succeeded; the user received the path, type, and key conclusion.
+- **Duplicate:** an existing authoritative record was reported by `record_id`; no new ID or file was created, and the user was routed to review/summary instead.
 - **Existing relation write:** source and target were resolved by frontmatter IDs; only the source was modified; project index build/check succeeded; the user received the source, field, target, and source-only result.
 - **Existing relation no-op:** both records passed validation, the requested relation already existed, neither record was rewritten, and the user received the no-op result. No index build/check is needed because no write occurred.
 - **Supersession conflict:** no source write occurs until explicit overwrite confirmation. This is an awaiting-confirmation state, not completion.

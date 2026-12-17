@@ -112,6 +112,8 @@ sybermem version
 | 查看项目规范或个人习惯 | `sybermem norms list` 或 `sybermem habit list` |
 | 跨项目检索 | 在每个已有项目中执行 `sybermem project init --register`，再执行 `sybermem index build` 和 `sybermem search "cache" --scope workspace` |
 
+`resume` 先给出最近记录和下一步；阶段索引过期只会降低置信度，不会把续接强行改成阶段分析。`search` 的文本结果在标题后先显示 `key_conclusion`，再显示来源、权威性和生命周期；需要原文时加 `--format json`。
+
 记录技能负责创建完整记录。`sybermem record id --type decision` **只生成 ID**，不会写入决策。搜索历史时请核对原文、日期和替代关系，不要把旧方案直接当成现行规则。
 
 **记忆语言**：写入技能默认按你提问的语言撰写新记录、摘要和偏好，无法判断时使用英语。也可以明确说“这条决策用英语保存”。已有记录不会被自动翻译，字段名、ID、路径和代码保持原样。

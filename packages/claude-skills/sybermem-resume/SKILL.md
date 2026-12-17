@@ -14,6 +14,7 @@ description: Use when resuming work in a SyberMem project from natural language,
 - **Resume is read-only. It never writes records, edits settings, or mutates project memory.**
 - **Resume suggests one next action, but never executes that action automatically.**
 - **`.sybermem/` records, digests, and phase index remain the canonical source of truth.**
+- **Phase analysis is optional maintenance. A stale or missing phase index lowers confidence and freshness, but recent records or digests still produce a usable resume.**
 
 <HARD-GATE>
 Do NOT create, update, or delete any file while resuming.
@@ -86,7 +87,7 @@ Suggested shape:
    - no explicit mode or "quick" wording → `fast`
    - ordinary resume / catch-up wording → `standard`
    - explicit deep handoff / review wording → `deep`
-3. **Collect bounded current-state context** — use the existing resume/status/search/next-step path, not a new retrieval system.
+3. **Collect bounded current-state context** — use the existing resume/status/search/next-step path, not a new retrieval system. Do not turn resume into `/sybermem-phase-analyze` merely because the phase index is stale; keep the recent work and the canonical non-phase next action.
 4. **Render the handoff** — show current phase, recent progress, risks, next action, confidence, freshness, and reason.
 5. **Stop after the handoff** — do not execute the suggested action unless the user asks for that next step separately.
 
