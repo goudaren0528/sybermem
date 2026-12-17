@@ -11,6 +11,7 @@ Manage explicit User Habit Memory. Habits are personal preferences stored under 
 
 ## Hard Rules
 
+- Propose the normalized statement in the user's language for this request unless an explicit memory language is specified. Use English when unclear. Keep CLI options, identifiers, enum values and code unchanged. Save the confirmed wording without translating it again.
 - Confirmation first: do not create an active habit unless the user explicitly asks to remember it or confirms your normalized statement.
 - Never use `/sybermem-record` for personal habits.
 - Never write raw prompt text into project records.

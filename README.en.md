@@ -106,6 +106,8 @@ These are the user-level skills installed by the scripts. For plugin installatio
 
 The record skill creates complete records. `sybermem record id --type decision` **only generates an ID**. Check the original text, date and successor links before treating an older decision as current guidance.
 
+**Memory language:** Skills write new records, digests and preferences in the language of your request, falling back to English when unclear. You can also say “Save this decision in English.” Existing records are not automatically translated. Field names, IDs, paths and code stay unchanged.
+
 ## Data and sharing
 
 - **Project records:** commit only reviewed records, digests, norms and project identity. Check the remote URL in `.sybermem/project.yaml` and the record text for credentials, private paths and raw conversations before sharing.

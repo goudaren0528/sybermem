@@ -209,10 +209,11 @@ def test_claude_numeric_topic_hit_and_miss(tmp_path, monkeypatch):
         "---\nrecord_id: decision-001\ntype: decision\ndate: 2026-12-01\ntitle: 商品缓存刷新\n"
         "topics: [商品缓存, catalog]\nkey_conclusion: 商品缓存刷新使用消息队列\n---\nQueue refresh.\n", encoding="utf-8")
     hook = tmp_path / ".sybermem/hooks/user_prompt.py"
-    for prompt in ("请解释一下商品缓存刷新为什么要使用消息队列", "decision-001", "Tell me about an unrelated itinerary"):
+    for prompt in ("请解释一下商品缓存刷新为什么要使用消息队列", "商品缓存", "商品缓存刷新", "decision-001",
+                   "Tell me about an unrelated itinerary", "/商品缓存", "好的"):
         result = subprocess.run([sys.executable, str(hook)], cwd=tmp_path, text=True, capture_output=True,
                                 encoding="utf-8", input=json.dumps({"prompt": prompt}), check=True, timeout=10)
-        if prompt.startswith("Tell"):
+        if prompt.startswith(("Tell", "/")) or prompt == "好的":
             assert not result.stdout
         else:
             assert "decision-001" in json.loads(result.stdout)["hookSpecificOutput"]["additionalContext"]

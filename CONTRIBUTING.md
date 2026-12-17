@@ -150,5 +150,9 @@ Keep the three required headings from the [PR template](.github/pull_request_tem
 CI checks the title and nonempty sections, not the truth of a claim. Maintainers
 review the evidence and any outstanding failures. The [workflow](.github/workflows/ci.yml)
 also runs the Python matrix, script suites, Bun tests, package checks, builds and
-fresh-install tests. `CI gate` summarizes all jobs and is the check to require in
-branch rules. Fork workflows may need maintainer approval before they run.
+fresh-install tests. Keep `CI gate` as the required branch check. It reads the
+current workflow attempt and verifies every expected job individually, since a
+cancelled matrix job can leave its aggregate green. When changing matrix axes
+or job names, update `scripts/check_ci_gate.py` and its tests together. If GitHub
+could not assign a runner, rerun the affected jobs and verify the new attempt.
+Fork workflows may need maintainer approval before they run.

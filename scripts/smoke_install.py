@@ -94,6 +94,17 @@ def check_hooks(project: Path, home: Path, env: dict[str, str], cli: Path, pytho
         "title: 商品缓存刷新\ntopics: [商品缓存, catalog]\nkey_conclusion: 商品缓存刷新使用版本号\n---\nVersioned reads.\n",
         encoding="utf-8",
     )
+    previous = "decision-32934a9f9d304b28877f16b97594a027"
+    current = "decision-40262c2bd8db444aa1824f98b791922b"
+    (successor.parent / f"2026-01-03-{previous}-report.md").write_text(
+        f"---\ntype: decision\nrecord_id: {previous}\ndate: 2026-01-03\n"
+        "title: Previous layout\nkey_conclusion: Sort columns alphabetically\n---\n", encoding="utf-8")
+    (successor.parent / f"2026-01-04-{current}-report.md").write_text(
+        f"---\ntype: decision\nrecord_id: {current}\ndate: 2026-01-04\nsupersedes: {previous}\n"
+        "title: Shipping report export\ntopics: [运单导出, shipping]\n"
+        "key_conclusion: Preserve carrier column order\n---\n", encoding="utf-8")
+    subprocess.run([cli, "project", "index", "build"], cwd=project, env=env, check=True)
+    subprocess.run([cli, "project", "index", "check"], cwd=project, env=env, check=True)
     nested = project / "src"
     nested.mkdir()
     for hook in (codex, claude):
@@ -106,6 +117,13 @@ def check_hooks(project: Path, home: Path, env: dict[str, str], cli: Path, pytho
             context = json.loads(raw)["hookSpecificOutput"]["additionalContext"]
             if "decision-002" not in context or "版本号" not in context or "回复的第一行" in context or "请解释" in context:
                 raise RuntimeError("Installed prompt hook returned incorrect context")
+        for query in (previous, "Shipping report export", "运单导出", "请说明运单导出的格式"):
+            raw = subprocess.check_output(hook, input=json.dumps({"prompt": query}).encode(), cwd=nested, env=env, timeout=12)
+            if not raw:
+                raise RuntimeError(f"{Path(hook[1]).name} returned no context for shipping fixture: {query}")
+            context = json.loads(raw)["hookSpecificOutput"]["additionalContext"]
+            if current not in context or "Preserve carrier column order" not in context or "Sort columns alphabetically" in context:
+                raise RuntimeError("Installed prompt hook missed the current shipping decision")
     for journal in (".recall-debug.jsonl", ".memory-usage.jsonl"):
         text = (project / ".sybermem" / journal).read_text(encoding="utf-8")
         if "请解释" in text or "unrelated travel itinerary" in text:

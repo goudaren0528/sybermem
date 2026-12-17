@@ -31,6 +31,7 @@ and relations. New records use generated canonical IDs.
 
 ## Core Invariant
 
+- **Memory language:** honor an explicit language request for the memory. Otherwise use the user's language in the current request, not the language of the template, code, or pasted text. Use English if the language is unclear. Apply this to new titles, `key_conclusion`, prose, norm statements and new topic labels. Keep existing topic identifiers, schema keys, enum values, required headings, IDs, paths, code and quoted evidence unchanged. Never translate existing records during a relation update.
 - **No memory write is complete until the canonical record change is on disk and derived project INDEX build/check pass.**
 - **A relation update changes only the source record. The target record remains untouched.**
 
@@ -202,7 +203,7 @@ This skill is complete only when the selected path reaches its terminal conditio
 After a create or relation write, verify the applicable checks:
 
 1. **Create file check:** a new record path matches `.sybermem/{type}/{YYYY-MM-DD}-{record_id}-{slug}.md`.
-2. **Create frontmatter check:** a new record has exact `record_id`, `key_conclusion`, and `topics` fields, and its ID came from the canonical generator.
+2. **Create frontmatter check:** a new record has exact `record_id`, `key_conclusion`, and `topics` fields, and its ID came from the canonical generator. Verify the saved title, conclusion and body follow the memory language rule.
 3. **Relation lookup check:** source and target each resolved from an exact frontmatter `record_id`, not from filename inference.
 4. **Relation path safety check:** source and target came only from `changes`, `decisions`, `requirements`, `bugs`, or `norms`; neither record nor relevant ancestor is a symlink or reparse point; each resolved path remains under the project `.sybermem` canonical record roots; source containment and non-link status were revalidated immediately before writing.
 5. **Relation validity check:** the relation is one of `implements`, `fixes`, `related`, `superseded-by`, or `crystallized-from`; it is not self-referential or dangling; semantic constraints passed.

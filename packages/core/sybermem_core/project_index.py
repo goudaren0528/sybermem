@@ -6,6 +6,7 @@ import re
 from typing import Final, Mapping
 
 from .records import RECORD_ID_SUFFIX, iter_record_files, parse_project_yaml, parse_record_file
+from .retrieval import derive_superseded_by
 from .project_index_render import InvalidRecordMetadataError, LegacyTableOverlay, Record, generated_sections, minimal_skeleton, validate_topic
 
 
@@ -104,7 +105,7 @@ def _load_records(root: Path, overlay: LegacyOverlay) -> tuple[Record, ...]:
     project = parse_project_yaml(root)
     project_id = project.get("project_id", "")
     slug = project.get("slug", "")
-    records: list[Record] = []
+    rows: dict[str, dict[str, str]] = {}
     seen: dict[str, Path] = {}
     for path in iter_record_files(root):
         row = parse_record_file(path, project_id, slug)
@@ -116,8 +117,9 @@ def _load_records(root: Path, overlay: LegacyOverlay) -> tuple[Record, ...]:
         if previous is not None:
             raise DuplicateRecordIdError(record_id=record_id, paths=(previous, path))
         seen[record_id] = path
-        records.append(_record_from_row(row, path, overlay))
-    return tuple(sorted(records, key=lambda record: (record.record_id, record.path.as_posix())))
+        rows[record_id] = row
+    derive_superseded_by(rows)
+    return tuple(_record_from_row(rows[record_id], seen[record_id], overlay) for record_id in sorted(rows))
 
 
 def _record_from_row(row: Mapping[str, str], path: Path, overlay: LegacyOverlay) -> Record:

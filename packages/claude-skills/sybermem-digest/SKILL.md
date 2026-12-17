@@ -13,6 +13,8 @@ In this skill, the artifact is a phase digest. The required `## Phase Digests` h
 
 ## Core Invariants
 
+Write the new digest title, conclusions and prose in the user's language for this request unless an explicit memory language is specified. Use English when unclear. Preserve required headings, field names, identifiers, paths and exact quotations. Do not translate the source records.
+
 - **No digest without explicit source coverage.**
 - **No candidate phase is used as a digest source until it has been confirmed (confirmation may be automatic).**
 

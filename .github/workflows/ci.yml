@@ -116,8 +116,21 @@ jobs:
     if: always()
     needs: [test, build, package, install-smoke]
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
     steps:
-      - name: Require every job to succeed
+      - name: Require successful dependencies
         env:
-          ALL_PASSED: ${{ !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && !contains(needs.*.result, 'skipped') }}
+          ALL_PASSED: ${{ needs.test.result == 'success' && needs.build.result == 'success' && needs.package.result == 'success' && needs.install-smoke.result == 'success' }}
         run: test "$ALL_PASSED" = true
+      - name: Read jobs for this workflow attempt
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/attempts/${GITHUB_RUN_ATTEMPT}/jobs?per_page=100" > "$RUNNER_TEMP/ci-jobs.json"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify every matrix job completed successfully
+        run: python3 -I scripts/check_ci_gate.py "$RUNNER_TEMP/ci-jobs.json"

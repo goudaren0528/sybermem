@@ -8,6 +8,16 @@ CANONICAL = ROOT / "packages" / "claude-skills" / "sybermem-record" / "SKILL.md"
 MIRROR = ROOT / "skills" / "sybermem-record" / "SKILL.md"
 
 
+def test_memory_writers_share_language_policy_and_preserve_machine_fields() -> None:
+    for name in ("record", "digest", "theme-digest", "phase-analyze", "habit"):
+        relative = Path(f"sybermem-{name}") / "SKILL.md"
+        canonical = (ROOT / "packages/claude-skills" / relative).read_text(encoding="utf-8")
+        assert canonical == (ROOT / "skills" / relative).read_text(encoding="utf-8")
+        assert "the user's language" in canonical
+        assert "English" in canonical and "explicit" in canonical
+        assert "identifiers" in canonical
+
+
 def _relation_rows(text: str) -> dict[str, tuple[str, str]]:
     rows: dict[str, tuple[str, str]] = {}
     for raw in text.splitlines():

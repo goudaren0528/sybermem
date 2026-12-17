@@ -33,17 +33,7 @@ def read_payload() -> str:
 
 def should_skip(prompt: str) -> bool:
     text = prompt.strip()
-    if not text:
-        return True
-    if text.startswith("/"):
-        return True
-    if re.search(r"\b(?:decision|requirement|change|bug|norm|digest)-(?:\d{3}|[0-9a-f]{32})\b", text, re.I):
-        return False
-    if len(text) < 12:
-        return True
-    if re.fullmatch(r"[a-zA-Z\s!?.,]+", text) and len(text.split()) <= 2:
-        return True
-    return False
+    return not text or text.startswith("/")
 
 
 def safe_field(value: str, limit: int = 120) -> str:

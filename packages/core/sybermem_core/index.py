@@ -7,6 +7,7 @@ import subprocess
 
 from .storage import ensure_dir
 from .records import parse_project_yaml, iter_record_files, parse_record_file
+from .retrieval import derive_superseded_by
 from .registry import load_registry, update_registry_index_metadata
 from .identity import now_iso
 
@@ -157,8 +158,9 @@ def rebuild_index(project_filter: str | None = None) -> dict[str, int]:
                     now_iso(),
                 ),
             )
-            for rf in iter_record_files(root):
-                row = parse_record_file(rf, p["project_id"], slug)
+            rows = [parse_record_file(path, p["project_id"], slug) for path in iter_record_files(root)]
+            derive_superseded_by({row["record_id"]: row for row in rows if row["record_id"]})
+            for row in rows:
                 conn.execute(
                     "INSERT INTO records(project_id, slug, record_id, type, title, content, topics, path, created_at, status, superseded_by, fixes, implements, related) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                     (

@@ -1,8 +1,11 @@
 from pathlib import Path
 import sys
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from sybermem_core.project_index import build_project_index
 from sybermem_core.search import HIGH_SIGNAL_SCORE_FLOOR, compact_project_search, high_signal_recall_hints, search_project
 
 
@@ -36,6 +39,106 @@ def test_recall_redirects_old_decision_to_current_source(tmp_path: Path, monkeyp
     assert [row["record_id"] for row in rows] == ["decision-002"]
     assert rows[0]["key_conclusion"] == "Use versioned reads"
     assert "decision-001" in rows[0]["current_guidance"]
+
+
+@pytest.mark.parametrize("forward", [True, False])
+def test_numeric_uuid_supersession_keeps_legacy_prefix_independent(tmp_path, monkeypatch, forward):
+    write_project(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    previous = "decision-32934a9f9d304b28877f16b97594a027"
+    current = "decision-40262c2bd8db444aa1824f98b791922b"
+    for record_id, conclusion in [(previous, "Timer"), (current, "Version"), ("decision-329", "Unrelated")]:
+        metadata = ["type: decision", f"record_id: {record_id}", "date: 2026-01-01",
+                    f"title: {conclusion} policy", f"key_conclusion: {conclusion}"]
+        if forward and record_id == current:
+            metadata.append(f"supersedes: {previous}")
+        if not forward and record_id == previous:
+            metadata.append(f"superseded_by: {current}")
+        write_record(tmp_path, "decisions", f"{record_id}.md", metadata, conclusion)
+
+    sources = {path: path.read_bytes() for path in Path(".sybermem/decisions").glob("*.md")}
+    historical = search_project(previous)[0]
+    assert historical["record_id"] == previous and historical["successor_record"] == current
+    assert historical["freshness"] == "historical"
+    assert [row["record_id"] for row in high_signal_recall_hints(previous)[0]] == [current]
+    assert [row["record_id"] for row in high_signal_recall_hints("decision-329")[0]] == ["decision-329"]
+    assert [row["record_id"] for row in search_project("decision-329")] == ["decision-329"]
+    active, archived = build_project_index(tmp_path).split("## Archived Conclusions")
+    assert previous not in active and current in active and "decision-329]" in active
+    assert f"[superseded by {current}]" in archived
+    assert all(path.read_bytes() == original for path, original in sources.items())
+
+
+def test_typed_expansion_requires_a_complete_id(tmp_path, monkeypatch):
+    write_project(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    target = "requirement-1234567890abcdef1234567890abcdef"
+    for record_id in (target, "requirement-123"):
+        write_record(tmp_path, "requirements", f"{record_id}.md",
+                     ["type: requirement", f"record_id: {record_id}", "title: Target"], "Policy")
+    write_record(tmp_path, "changes", "change.md", ["type: change", "record_id: change-001",
+                 f"implements: [{target}]", "title: Ship export"], "Export")
+    write_record(tmp_path, "changes", "invalid.md", ["type: change", "record_id: change-002",
+                 f"related: [requirement-1234, {target}a, not-requirement-123]", "title: Other"], "Other")
+    assert [row["record_id"] for row in search_project("change-001")] == ["change-001", target]
+    assert [row["record_id"] for row in search_project("change-002")] == ["change-002"]
+    for query in ("requirement-123", "what implements requirement-123 here"):
+        assert [row["record_id"] for row in high_signal_recall_hints(query)[0]] == ["requirement-123"]
+
+
+def test_precise_recall_matches_title_and_full_chinese_topic(tmp_path, monkeypatch):
+    write_project(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    write_record(tmp_path, "decisions", "shipping.md", ["type: decision", "record_id: decision-001",
+                 "title: Shipping report export", "topics: [运单导出, shipping, export]",
+                 "key_conclusion: Preserve carrier column order"], "Use the carrier layout.")
+    write_record(tmp_path, "changes", "other.md", ["type: change", "record_id: change-002",
+                 "title: Other change", "topics: [运单导出优化, shipping]"], "Shipping report export")
+    for query in ("  SHIPPING REPORT EXPORT  ", "运单导出", "请说明运单导出的格式"):
+        hints, reason = high_signal_recall_hints(query)
+        assert not reason and [row["record_id"] for row in hints] == ["decision-001"]
+        field = "title" if query.isascii() else "topic"
+        assert hints[0]["matched_fields_detail"] == [field]
+        assert hints[0]["score_breakdown"][field] == hints[0]["score"]
+    assert search_project("Shipping report export")[0]["record_id"] == "decision-001"
+    assert compact_project_search("Shipping report export", limit=1)[0]["record_id"] == "decision-001"
+    for query in ("运单", "运单导", "导出旅行计划", "请说明运单的导出格式", "shipping", "carrier layout"):
+        assert not high_signal_recall_hints(query)[0]
+
+
+@pytest.mark.parametrize("flag", ["authority: evidence", "lifecycle: archived", "status: resolved",
+                                  "status: superseded", "status: archived"])
+def test_precise_recall_respects_trust_and_history(tmp_path, monkeypatch, flag):
+    write_project(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    write_record(tmp_path, "decisions", "history.md", ["type: decision", "record_id: decision-001",
+                 "title: Shipping report export", "topics: [运单导出]", flag], "Old policy")
+    for query in ("Shipping report export", "请说明运单导出的格式"):
+        assert search_project(query)
+        assert not high_signal_recall_hints(query)[0]
+
+
+def test_ambiguous_or_short_topic_only_matches_do_not_auto_inject(tmp_path, monkeypatch):
+    write_project(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    for number in (1, 2):
+        write_record(tmp_path, "decisions", f"policy-{number}.md", ["type: decision",
+                     f"record_id: decision-00{number}", f"title: Policy {number}",
+                     "topics: [商品缓存, 缓存]"], "Cache policy")
+    for query in ("请解释商品缓存的刷新逻辑", "商品缓存", "缓存", "缓存策略"):
+        assert not high_signal_recall_hints(query)[0]
+
+
+def test_exact_title_beats_newer_partial_topics_at_limit_one(tmp_path, monkeypatch):
+    write_project(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    write_record(tmp_path, "decisions", "exact.md", ["type: decision", "record_id: decision-001",
+                 "date: 2026-01-01", "title: 商品缓存刷新", "topics: [商品缓存]"], "Stable policy")
+    write_record(tmp_path, "decisions", "other.md", ["type: decision", "record_id: decision-002",
+                 "date: 2026-02-01", "title: 商品刷新", "topics: [缓存刷新]"], "Other policy")
+    hints, reason = high_signal_recall_hints("商品缓存刷新", limit=1)
+    assert not reason and hints[0]["record_id"] == "decision-001"
+    assert hints[0]["exact_match"] == "title"
 
 
 def test_compact_project_search_excludes_auto_trail_evidence_but_explicit_search_returns_it(tmp_path: Path, monkeypatch) -> None:
