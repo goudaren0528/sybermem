@@ -142,9 +142,14 @@ sybermem project refresh --host gemini --root "." --format json
 The installer copies the dedicated extension to
 `~/.gemini/extensions/sybermem` (or `$GEMINI_CLI_HOME/.gemini/extensions/sybermem`).
 Restart Gemini CLI and run `/skills list`; all 13 skills are bundled with the
-extension. Use `/sybermem:recall <question>` for a read-only lookup. Automatic
-`BeforeAgent` injection is not enabled yet. A global uninstall removes only the
-managed extension and preserves other extensions and project history.
+extension. Use `/sybermem:recall <question>` for a read-only lookup. A global
+uninstall removes only the managed extension and preserves other extensions and
+project history.
+
+Automatic `BeforeAgent` recall is opt-in. Set `SYBERMEM_GEMINI_AUTO_RECALL=1`
+in the environment (the extension declares this setting), reload Gemini, and
+ask a relevant project question. The hook stays silent on misses and never
+writes raw prompt text. Leave the variable unset to keep automatic recall off.
 
 Gemini CLI 0.74.0 was validated with `extensions validate`, isolated installation
 and `skills list`. A live model response remains unverified.

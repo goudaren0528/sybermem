@@ -94,7 +94,7 @@ sybermem version
 - **Codex**：CLI 0.172.0 在隔离安装中识别出 13 个技能和 5 个钩子。用 `/skills` 和 `/hooks` 核对，只信任你审阅过的定义。识别不代表已执行。见 [Codex 指南](.codex/INSTALL.md)。
 - **OpenCode**：按技能名请求调用。自动召回需要与宿主版本匹配的插件。重启后检查加载状态，再用已知记录验证。见 [OpenCode 指南](.opencode/INSTALL.md)。
 - **Pi**：已在 1.9.1 验证 13 个技能发现和 `/sybermem-recall` 只读查询。当前不自动注入提示；用 `/sybermem-recall <问题>` 主动检索。扩展和专用技能位于 `~/.pi/agent/`，不会安装 Codex 或 Claude 配置。
-- **Gemini CLI**：已在 0.74.0 验证扩展校验、安装和 13 个技能发现。扩展位于 `~/.gemini/extensions/sybermem`；用 `/skills list` 查看，或 `/sybermem:recall <问题>` 主动检索。当前未启用自动 Hook 注入。若同时使用 Codex，`~/.agents/skills/sybermem-*` 可能优先于扩展副本，安装器会给出提示。
+- **Gemini CLI**：已在 0.74.0 验证扩展校验、安装和 13 个技能发现。扩展位于 `~/.gemini/extensions/sybermem`；用 `/skills list` 查看，或 `/sybermem:recall <问题>` 主动检索。`BeforeAgent` 自动召回默认关闭，设置 `SYBERMEM_GEMINI_AUTO_RECALL=1` 后启用。若同时使用 Codex，`~/.agents/skills/sybermem-*` 可能优先于扩展副本，安装器会给出提示。
 
 ## 常用操作
 

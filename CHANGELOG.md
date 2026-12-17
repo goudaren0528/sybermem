@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.13.0 - 2026-12-17
+
+### Added
+- Gemini `BeforeAgent` automatic recall, default off and enabled with `SYBERMEM_GEMINI_AUTO_RECALL=1`. The hook performs the same high-signal lookup as the CLI, stays silent on misses, has a bounded timeout and does not write prompt text to journals.
+
 ## 0.12.1 - 2026-12-17
 
 ### Fixed

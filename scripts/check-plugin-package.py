@@ -119,6 +119,9 @@ PACKAGE_METADATA: Final = [
     Path("packages/gemini-extension/gemini-extension.json"),
     Path("packages/gemini-extension/GEMINI.md"),
     Path("packages/gemini-extension/commands/sybermem/recall.toml"),
+    Path("packages/gemini-extension/hooks/hooks.json"),
+    Path("packages/gemini-extension/hooks/before_agent.js"),
+    Path("packages/gemini-extension/hooks/before_agent.py"),
 ]
 OPENCODE_PLUGIN_SOURCE_MODULES: Final = [
     Path("packages/opencode-plugin/src/index.ts"),
@@ -630,8 +633,21 @@ def check_gemini_extension(root: Path) -> None:
         fail("Gemini extension manifest must name sybermem and load GEMINI.md")
     if manifest.get("metadata", {}).get("managedBy") != "sybermem":
         fail("Gemini extension manifest is missing the managedBy marker")
-    if (base / "hooks" / "hooks.json").exists():
-        fail("Gemini extension must not load the Claude-specific root hooks in this phase")
+    settings = manifest.get("settings", [])
+    if not any(item.get("envVar") == "SYBERMEM_GEMINI_AUTO_RECALL" for item in settings if isinstance(item, dict)):
+        fail("Gemini extension must declare the opt-in automatic recall setting")
+    hooks = json.loads((base / "hooks" / "hooks.json").read_text(encoding="utf-8"))
+    groups = hooks.get("hooks", {}).get("BeforeAgent", [])
+    commands = [
+        hook.get("command", "")
+        for group in groups
+        for hook in group.get("hooks", [])
+        if isinstance(hook, dict)
+    ]
+    if not any("${extensionPath}/hooks/before_agent.js" in command for command in commands):
+        fail("Gemini extension must register the BeforeAgent recall hook")
+    if any("CLAUDE_PLUGIN_ROOT" in command or "UserPromptSubmit" in command for command in commands):
+        fail("Gemini extension hooks must not reuse the Claude hook contract")
     command = (base / "commands" / "sybermem" / "recall.toml").read_text(encoding="utf-8")
     if "context recall" not in command or "read-only" not in command.lower():
         fail("Gemini recall command must be a read-only context recall instruction")

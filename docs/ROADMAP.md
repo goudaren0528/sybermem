@@ -28,8 +28,9 @@ remains planned.
 
 Gemini CLI 0.74.0 now has an opt-in extension at
 `~/.gemini/extensions/sybermem` through `--host gemini`. It bundles all 13 skills
-and a read-only `/sybermem:recall` command. Automatic `BeforeAgent` delivery is
-planned as a separate step.
+and a read-only `/sybermem:recall` command. A `BeforeAgent` hook can deliver
+recall automatically when `SYBERMEM_GEMINI_AUTO_RECALL=1` is set; it is off by
+default.
 
 ## Search quality and speed
 
