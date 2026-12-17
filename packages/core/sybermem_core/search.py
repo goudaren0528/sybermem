@@ -380,11 +380,16 @@ def search_project(query: str, *, automatic: bool = False) -> list[SearchRow]:
     q = query.strip().lower()
     terms = query_terms(query)
     id_query = RECORD_ID_RE.fullmatch(q)
+    id_prompt = bool(RECORD_ID_RE.search(q))
     all_rows = _load_all_rows(root, project_id, slug)
     digest_coverage = _digest_coverage(all_rows)
     archived_ids = _archived_record_ids(root)
     guidance_rows = [_with_retrieval_metadata(row, match_reason="", related_digest=_related_digest(row, digest_coverage), archived=_text(row, "record_id") in archived_ids) for row in all_rows]
-    for row in all_rows:
+    exact_title_rows = [
+        row for row in all_rows
+        if not id_prompt and terms.is_meaningful and q == _text(row, "title").strip().lower()
+    ]
+    for row in (exact_title_rows or all_rows):
         if not terms.all and _text(row, "record_id").lower() != q:
             continue
         haystack = f"{_text(row, 'record_id')} {_text(row, 'title')} {_text(row, 'content')} {_text(row, 'topics')} {_text(row, 'fixes')} {_text(row, 'implements')} {_text(row, 'related')}".lower()
@@ -410,7 +415,9 @@ def search_project(query: str, *, automatic: bool = False) -> list[SearchRow]:
             enriched = _with_retrieval_metadata(row, match_reason=overlap.match, related_digest=_related_digest(row, digest_coverage), archived=_text(row, "record_id") in archived_ids)
             enriched["match"] = overlap.match
             results.append(enriched)
-    if _semantic_recall_enabled():
+    if id_prompt and any(_text(row, "match") == "record-id" for row in results):
+        results = [row for row in results if _text(row, "match") == "record-id"]
+    if _semantic_recall_enabled() and not id_prompt:
         results = _add_semantic_supplement(query, results)
     expanded_rows, replaced_ids = expand_typed_relations(all_rows, results)
     if expanded_rows:

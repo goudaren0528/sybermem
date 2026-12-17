@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.16.0 - 2026-12-17
+
+### Fixed
+- Exact record-ID prompts no longer mix unrelated topic matches into automatic recall. Exact-title queries use a single-title fast path and no longer return generic title overlaps.
+
+### Changed
+- Added labeled regressions for exact IDs, exact titles, Chinese project and workspace recall, successor guidance and records created after an index build. A 3,000-record synthetic exact-title query fell from about 1.5s to about 35ms p95.
+
 ## 0.15.0 - 2026-12-17
 
 ### Added
