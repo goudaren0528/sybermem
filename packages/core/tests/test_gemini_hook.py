@@ -5,7 +5,7 @@ import subprocess
 import sys
 
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 HOOK = ROOT / "packages/gemini-extension/hooks/before_agent.py"
 
 
