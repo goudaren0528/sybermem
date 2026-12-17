@@ -71,6 +71,10 @@ def test_record_skill_preserves_create_path_safety_and_scope() -> None:
     for classification in ("`digest`", "`no_write`", "`defer`", "`blocked`"):
         assert classification in text
     assert "Confirm write intent" in text
+    assert "Do not ask a second confirmation question" in text
+    assert "For the fast path, an explicit `/sybermem-record` request" in text
+    assert "Keep the full path" in text
+    assert "explicit request to review before writing" in text
     assert "Return a compact receipt" in text
     assert "the user was routed to review/summary" in text
     assert "detect_record_intent.py --diagnose" in text

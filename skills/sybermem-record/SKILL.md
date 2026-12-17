@@ -87,6 +87,8 @@ Before creating a record, complete these safety gates:
 
 Once this explicit create intent is clear, use the fast path for one unambiguous record. Use the full path when type, scope, or content is ambiguous, the record is high-stakes, multiple records may be needed, or the user asks to review before writing. Fast path removes routine confirmation, never the explicit write-intent gate or verification.
 
+For the fast path, an explicit `/sybermem-record` request for one unambiguous record is the write authorization. Do not ask a second confirmation question: create the record, verify it, and return the receipt. Keep the full path and its existing checkpoints for high-stakes records, ambiguity, multiple plausible records, duplicate or conflict choices, relation overwrites, or an explicit request to review before writing.
+
 1. **Determine record type** from current work context:
 
 | Signal | Type | Directory |

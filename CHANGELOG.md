@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.17.1 - 2026-12-17
+
+### Changed
+- The record skill now states that an explicit `/sybermem-record` request for
+  one unambiguous fast-path record is the write authorization. It writes
+  immediately and does not ask a second confirmation. High-stakes records,
+  ambiguity, multiple records, duplicates/conflicts, relation overwrites, and
+  explicit review requests still use the full path.
+
 ## 0.17.0 - 2026-12-17
 
 ### Changed
