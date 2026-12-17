@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Changed
+- `sybermem resume` now keeps recent work and a non-phase next action when the
+  phase index is stale or missing; phase analysis remains optional maintenance
+  when records or digests exist.
+- Text `sybermem search` results show each record's `key_conclusion` before the
+  source, authority, lifecycle and freshness metadata. JSON output is unchanged.
+- The record skill returns a compact save receipt and keeps duplicate candidates
+  on the review path instead of creating another record.
+
 ## 0.16.0 - 2026-12-17
 
 ### Fixed

@@ -112,6 +112,8 @@ These are the user-level skills installed by the scripts. For plugin installatio
 | Inspect project rules or personal preferences | `sybermem norms list` or `sybermem habit list` |
 | Search across projects | Run `sybermem project init --register` in each existing project, then `sybermem index build` and `sybermem search "cache" --scope workspace` |
 
+`resume` leads with recent records and the next action; a stale phase index lowers confidence but does not turn resume into a mandatory phase analysis. Text `search` results show `key_conclusion` immediately after the title, followed by source, authority and lifecycle; use `--format json` for the full record.
+
 The record skill creates complete records. `sybermem record id --type decision` **only generates an ID**. Check the original text, date and successor links before treating an older decision as current guidance.
 
 **Memory language:** Skills write new records, digests and preferences in the language of your request, falling back to English when unclear. You can also say “Save this decision in English.” Existing records are not automatically translated. Field names, IDs, paths and code stay unchanged.

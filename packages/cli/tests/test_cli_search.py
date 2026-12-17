@@ -97,6 +97,34 @@ def test_cli_search_text_prints_concise_expansion_provenance(monkeypatch, capsys
     assert "  - Expanded from: requirement-001 via implements" in output
 
 
+def test_cli_search_text_prints_key_conclusion_without_changing_json(monkeypatch, capsys) -> None:
+    rows = [
+        {
+            "slug": "demo",
+            "record_id": "decision-001",
+            "title": "Use the shared recall contract",
+            "type": "decision",
+            "score": 9.0,
+            "key_conclusion": "Reuse one bounded recall packet across hosts.",
+        }
+    ]
+    monkeypatch.setattr("sybermem_cli.main.search_project", lambda query: rows)
+    args = Namespace(
+        query="recall",
+        scope="project",
+        project=None,
+        type=None,
+        project_status=None,
+        format="text",
+    )
+
+    exit_code = cmd_search(args)
+
+    output = capsys.readouterr().out
+    assert exit_code == 0
+    assert "  - Conclusion: Reuse one bounded recall packet across hosts." in output
+
+
 def test_cli_search_text_prints_source_kind_and_conflict_note(tmp_path: Path, monkeypatch, capsys) -> None:
     # Given: equally strong authoritative project records that produce conflict metadata
     project_root = tmp_path / "project"

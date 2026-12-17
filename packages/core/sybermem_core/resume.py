@@ -57,6 +57,7 @@ def build_resume_checkpoint(project_root: Path, mode: ResumeMode = "fast") -> di
         phase_digest=signals.phase_digest_path,
         theme_digest=signals.theme_digest_path,
         phase_state=signals.phase_state,
+        commit_gap=next_step_router.count_commits_since_last_record(root),
     )
     progress = _recent_authoritative_progress(root, include_summary=mode != "deep")
     confidence = _confidence(status, signals)

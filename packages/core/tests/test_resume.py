@@ -187,6 +187,31 @@ def test_stale_phase_state_lowers_resume_confidence(tmp_path: Path) -> None:
     assert checkpoint["next_action"]["action"] == "/sybermem-phase-analyze"
 
 
+def test_resume_passes_commit_gap_to_shared_router(tmp_path: Path, monkeypatch) -> None:
+    # Given: a stale phase index with a recent record and unrecorded commits
+    project_root = tmp_path / "project"
+    project_root.mkdir()
+    write_project(project_root)
+    analysis = project_root / ".sybermem" / "analysis"
+    analysis.mkdir()
+    (analysis / "phase-index.md").write_text("# Phase Index\n- status: not_yet_analyzed\n", encoding="utf-8")
+    write_record(
+        project_root,
+        "changes",
+        "2026-08-04-001-recent.md",
+        ["type: change", "date: 2026-08-04", "title: Recent work", "status: implemented"],
+        "## Summary\nRecent work exists.",
+    )
+    monkeypatch.setattr(next_step_router, "count_commits_since_last_record", lambda root: 4)
+
+    # When: resume builds its next action
+    checkpoint = build_resume_checkpoint(project_root, mode="fast")
+
+    # Then: the commit gap reaches the shared router and drives the non-phase action
+    assert checkpoint["next_action"]["action"] == "/sybermem-record"
+    assert "4 commits" in checkpoint["next_action"]["reason"]
+
+
 def test_newer_digest_after_phase_boundary_marks_resume_stale(tmp_path: Path) -> None:
     # Given: a phase index marked current but bounded at an older record date
     project_root = tmp_path / "project"
@@ -219,10 +244,11 @@ def test_newer_digest_after_phase_boundary_marks_resume_stale(tmp_path: Path) ->
     # When: resume is built from the bounded project state
     checkpoint = build_resume_checkpoint(project_root, mode="standard")
 
-    # Then: phase freshness reflects lag from newer source material
+    # Then: phase freshness reflects lag from newer source material, but the digest
+    # remains usable state and resume does not force a phase-analysis detour.
     assert checkpoint["confidence"] == "low"
     assert checkpoint["freshness"] == "stale"
-    assert checkpoint["next_action"]["action"] == "/sybermem-phase-analyze"
+    assert checkpoint["next_action"]["action"] == "/sybermem-summary"
 
 
 def test_same_day_progress_ordering_is_deterministic(tmp_path: Path) -> None:

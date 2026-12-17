@@ -163,7 +163,7 @@ installation recovery guidance above.
 - `.claude/settings.json` exists for Claude hook configuration; root resolution can also use `.sybermem/project.yaml`, so missing settings alone does not mean every skill lacks a root
 - `.sybermem/INDEX.md` contains all expected anchor comments — anchors
   `<!-- add new records here -->`, `<!-- add new conclusions here -->`, `<!-- add new digest records here -->`
-- `.sybermem/analysis/phase-index.md` has `status:` field that is not `not_yet_analyzed` (if stale: phase-aware workflows will not work)
+- `.sybermem/analysis/phase-index.md` has `status:` field that is not `not_yet_analyzed` (if stale: resume confidence and phase-aware summaries are lower, but everyday resume/find/remember still work)
 - project hooks under `.sybermem/hooks/` exist, in particular
   `.sybermem/hooks/record_change_on_stop.py` (if missing: auto-record mode is broken)
 - no legacy protocol block remains in `CLAUDE.md` / `AGENTS.md` (a leftover legacy protocol
@@ -186,16 +186,16 @@ record > digest
 
 ```dot
 digraph recommend_command {
-    "Phase index exists?" [shape=diamond];
-    "Recommend /sybermem-phase-analyze" [shape=box];
+    "Usable records or digests?" [shape=diamond];
+    "Recommend /sybermem-phase-analyze or init" [shape=box];
     "Important work with only auto trail?" [shape=diamond];
     "Recommend /sybermem-record" [shape=box];
     "Project partially upgraded?" [shape=diamond];
     "Recommend /sybermem-update" [shape=box];
     "Recommend /sybermem-summary" [shape=box];
 
-    "Phase index exists?" -> "Recommend /sybermem-phase-analyze" [label="no"];
-    "Phase index exists?" -> "Important work with only auto trail?" [label="yes"];
+    "Usable records or digests?" -> "Recommend /sybermem-phase-analyze or init" [label="no"];
+    "Usable records or digests?" -> "Important work with only auto trail?" [label="yes"];
     "Important work with only auto trail?" -> "Recommend /sybermem-record" [label="yes"];
     "Important work with only auto trail?" -> "Project partially upgraded?" [label="no"];
     "Project partially upgraded?" -> "Recommend /sybermem-update" [label="yes"];
@@ -204,7 +204,8 @@ digraph recommend_command {
 ```
 
 Examples:
-- if no phase index exists and the user wants phase-aware workflows → recommend `/sybermem-phase-analyze`
+- if the project has no records or digests yet → recommend initialization or `/sybermem-phase-analyze`
+- if the phase index is stale but recent records exist → keep the everyday next action; mention that phase-aware summaries may be stale
 - if important work is happening and only a lightweight trail exists → recommend `/sybermem-record`
 - if the current project has enough material but no digest → recommend `/sybermem-digest`
 - if the project appears partially upgraded → recommend `/sybermem-update`
@@ -246,6 +247,6 @@ This skill is complete when:
 
 **Related skills:**
 - **sybermem-record** — Recommended when important work is happening
-- **sybermem-phase-analyze** — Recommended when phase index is missing or stale
+- **sybermem-phase-analyze** — Optional maintenance when phase index is missing or stale; required only when the user wants phase-aware summaries
 - **sybermem-summary** — Recommended for status overview
 - **sybermem-update** — Recommended when project appears partially upgraded

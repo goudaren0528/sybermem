@@ -117,7 +117,7 @@ def test_recommend_next_step_returns_phase_analyze_without_commit_probe(tmp_path
     def fail_commit_probe(root: Path) -> int:
         raise AssertionError(f"commit probe should not run for {root}")
 
-    monkeypatch.setattr(next_step_router, "_count_commits_since_last_record", fail_commit_probe)
+    monkeypatch.setattr(next_step_router, "count_commits_since_last_record", fail_commit_probe)
 
     # When: routing decides the next step
     step = recommend_next_step(project_root)

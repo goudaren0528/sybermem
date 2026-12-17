@@ -10,6 +10,9 @@ def render_search_text(results: list[SearchRow]) -> None:
             current_project = row["slug"]
             print(f"[{current_project}]")
         print(f"- [{row['record_id']}] {row['title']}")
+        conclusion = str(row.get("key_conclusion") or "").strip()
+        if conclusion and conclusion != row["title"]:
+            print(f"  - Conclusion: {conclusion}")
         print(f"  - Source: {row.get('source_kind', 'unknown')}")
         print(f"  - Authority: {row.get('authority', 'unknown')}")
         print(f"  - Lifecycle: {row.get('lifecycle', 'unknown')}")

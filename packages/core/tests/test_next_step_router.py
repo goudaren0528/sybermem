@@ -124,7 +124,7 @@ def _write_stale_phase_project(root: Path) -> None:
     )
 
 
-def test_stale_phase_index_makes_next_step_recommend_phase_analyze(tmp_path: Path) -> None:
+def test_stale_phase_index_does_not_block_next_step_with_recent_records(tmp_path: Path) -> None:
     # Given: a project whose phase index lags newer source material
     project_root = tmp_path / "project"
     project_root.mkdir()
@@ -134,8 +134,10 @@ def test_stale_phase_index_makes_next_step_recommend_phase_analyze(tmp_path: Pat
     assert compute_phase_state(project_root) == "stale"
     step = recommend_next_step(project_root)
 
-    # Then: it steers to phase-analyze instead of a later-stage action
-    assert step["action"] == "/sybermem-phase-analyze"
+    # Then: the recent record keeps the everyday workflow usable; phase maintenance
+    # is optional and does not replace the next action.
+    assert step["action"] != "/sybermem-phase-analyze"
+    assert step["action"] == "/sybermem-summary"
 
 
 def test_next_step_and_resume_agree_on_stale_phase(tmp_path: Path) -> None:
@@ -148,8 +150,8 @@ def test_next_step_and_resume_agree_on_stale_phase(tmp_path: Path) -> None:
     router_action = recommend_next_step(project_root)["action"]
     resume_action = build_resume_checkpoint(project_root, mode="fast")["next_action"]["action"]
 
-    # Then: the two entrypoints no longer disagree (regression guard)
-    assert router_action == resume_action == "/sybermem-phase-analyze"
+    # Then: the two entrypoints agree and stale phase metadata does not block resume
+    assert router_action == resume_action == "/sybermem-summary"
 
 
 def test_backlog_rerecommends_digest_on_already_digested_project(tmp_path: Path) -> None:

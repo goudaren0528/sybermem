@@ -62,6 +62,10 @@ recalled for a given prompt:
 sybermem context recall --query "deploy checklist" --format markdown
 ```
 
+Text `sybermem search` output shows each hit's `key_conclusion` immediately after
+the record title, then the source, authority, lifecycle and freshness metadata.
+JSON output is unchanged and retains the full record fields.
+
 See the [main repository](https://github.com/goudaren0528/sybermem) for
 installation and usage.
 
