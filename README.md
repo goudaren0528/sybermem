@@ -54,7 +54,7 @@ sybermem search "商品缓存" --format json
 
 ### 安装技能并初始化新项目
 
-在 **SyberMem 源码目录**选择宿主。下面以 Codex 为例，使用 Claude Code、OpenCode、Pi、Gemini CLI 或 Antigravity 时把 `codex` 换成 `claude`、`opencode`、`pi`、`gemini` 或 `antigravity`。`--host all` 安装 Claude Code、OpenCode 和 Codex；Pi、Gemini 与 Antigravity 使用独立的 `--host` 路径，不会改写其他宿主配置。各宿主共用 `~/.claude/sybermem/cli` 下的运行环境，不需要安装 Claude Code 才能用其他宿主。请先备份自定义配置。下面的 `PATH` 调整只影响当前终端。
+在 **SyberMem 源码目录**选择宿主。下面以 Codex 为例，使用 Claude Code、OpenCode、Pi、Gemini CLI、Antigravity 或 DeepSeek Harness 时把 `codex` 换成 `claude`、`opencode`、`pi`、`gemini`、`antigravity` 或 `deepseek`。`--host all` 安装 Claude Code、OpenCode 和 Codex；其他宿主使用独立的 `--host` 路径，不会改写彼此配置。各宿主共用 `~/.claude/sybermem/cli` 下的运行环境，不需要安装 Claude Code 才能用其他宿主。请先备份自定义配置。下面的 `PATH` 调整只影响当前终端。
 
 **macOS / Linux**
 
@@ -90,6 +90,7 @@ sybermem version
 | Pi | `/skill:sybermem-init-project` | `/skill:sybermem-record` | `/skill:sybermem-resume` | `/skill:sybermem-search` 或 `/sybermem-recall` |
 | Gemini CLI | `sybermem-init-project` 技能 | `sybermem-record` 技能 | `sybermem-resume` 技能 | `/sybermem:recall` 或 `sybermem-search` 技能 |
 | Antigravity | `sybermem-init-project` 技能 | `sybermem-record` 技能 | `sybermem-resume` 技能 | `recall` 技能或 `/sybermem:recall` |
+| DeepSeek Harness | `sybermem-init-project` 技能 | `sybermem-record` 技能 | `sybermem-resume` 技能 | `sybermem-search` 技能 |
 
 - **Claude Code**：用 `claude doctor` 检查项目设置。已在 2.1.348 验证生成的四个钩子不再报告无效类型。请在 Git 仓库中验证实际触发，避免同时加载重复的插件钩子。
 - **Codex**：CLI 0.172.0 在隔离安装中识别出 13 个技能和 5 个钩子。用 `/skills` 和 `/hooks` 核对，只信任你审阅过的定义。识别不代表已执行。见 [Codex 指南](.codex/INSTALL.md)。
@@ -97,6 +98,7 @@ sybermem version
 - **Pi**：已在 1.9.1 验证 13 个技能发现和 `/sybermem-recall` 只读查询。当前不自动注入提示；用 `/sybermem-recall <问题>` 主动检索。扩展和专用技能位于 `~/.pi/agent/`，不会安装 Codex 或 Claude 配置。
 - **Gemini CLI**：已在 0.74.0 验证扩展校验、安装和 13 个技能发现。扩展位于 `~/.gemini/extensions/sybermem`；用 `/skills list` 查看，或 `/sybermem:recall <问题>` 主动检索。`BeforeAgent` 自动召回默认关闭，设置 `SYBERMEM_GEMINI_AUTO_RECALL=1` 后启用。若同时使用 Codex，`~/.agents/skills/sybermem-*` 可能优先于扩展副本，安装器会给出提示。
 - **Antigravity**：已在 `agy` 1.5.29 验证 `--host antigravity`。安装器调用 `agy plugin install` 转换现有 Gemini 扩展，生成 14 个技能（13 个 SyberMem 技能加 `recall`）和 Hook。扩展位于 `~/.gemini/config/plugins/sybermem`，不修改其他宿主配置。默认关闭自动召回；使用 `SYBERMEM_GEMINI_AUTO_RECALL=1` 开启。
+- **DeepSeek Harness**：`--host deepseek` 将 13 个技能安装到 `~/.dsh/skills`。DeepSeek 的本地 skill provider 会自动发现该目录，且其优先级高于 Codex 的 `~/.agents/skills`。当前未安装 DeepSeek CLI，未做真实运行时或模型回复验证。
 
 ## 常用操作
 

@@ -76,6 +76,10 @@ def _antigravity_template_root() -> Path:
     return Path.home() / ".gemini" / "config" / "plugins" / "sybermem" / "skills" / "sybermem-init-project" / "project-files"
 
 
+def _deepseek_template_root() -> Path:
+    return Path.home() / ".dsh" / "skills" / "sybermem-init-project" / "project-files"
+
+
 GLOBAL_TEMPLATE_PROJECT_FILES: Final = (
     Path.home() / ".claude" / "skills" / "sybermem-init-project" / "project-files",
     Path.home() / ".config" / "opencode" / "skills" / "sybermem-init-project" / "project-files",
@@ -83,8 +87,9 @@ GLOBAL_TEMPLATE_PROJECT_FILES: Final = (
     _pi_template_root(),
     _gemini_template_root(),
     _antigravity_template_root(),
+    _deepseek_template_root(),
 )
-HOST_TEMPLATE_INDEX: Final = {"claude": 0, "opencode": 1, "codex": 2, "pi": 3, "gemini": 4, "antigravity": 5}
+HOST_TEMPLATE_INDEX: Final = {"claude": 0, "opencode": 1, "codex": 2, "pi": 3, "gemini": 4, "antigravity": 5, "deepseek": 6}
 
 
 class FileRefresh(TypedDict, total=False):
@@ -133,14 +138,14 @@ def refresh_project(root: Path, template_roots: tuple[Path, ...] | None = None,
     claude_hooks = "not_configured"
     claude_hook_health: dict = {"status": "not_configured", "errors": []}
     claude_version = None
-    if host not in {"auto", "claude", "codex", "opencode", "pi", "gemini", "antigravity"}:
+    if host not in {"auto", "claude", "codex", "opencode", "pi", "gemini", "antigravity", "deepseek"}:
         raise ValueError("Unknown project host")
     if host == "claude" and ".claude/settings.json" not in templates:
         raise ValueError("Claude project template missing; install the Claude skills first")
     if ".claude/settings.json" in templates:
         if host in {"auto", "claude"}:
             claude_version = claude_hook_contract.probe_claude_version() or ()
-        if host in {"codex", "opencode", "pi", "gemini", "antigravity"} or (host == "auto" and not claude_version):
+        if host in {"codex", "opencode", "pi", "gemini", "antigravity", "deepseek"} or (host == "auto" and not claude_version):
             templates.pop(".claude/settings.json")
 
     _ensure_known_dirs(resolved_root)

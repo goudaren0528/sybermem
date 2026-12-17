@@ -10,3 +10,6 @@
 
 Antigravity uses `python scripts/update.py --host antigravity`; `agy plugin install`
 converts this extension into `~/.gemini/config/plugins/sybermem`.
+
+DeepSeek Harness uses `python scripts/update.py --host deepseek`; its
+`skill-filesystem` provider discovers the 13 skills from `~/.dsh/skills`.

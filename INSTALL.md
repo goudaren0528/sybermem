@@ -183,6 +183,27 @@ sybermem project refresh --host antigravity --root "." --format json
 `agy` 1.5.29 was validated with an isolated HOME for installation, conversion,
 project refresh and uninstall. A live model response remains unverified.
 
+### DeepSeek Harness
+
+DeepSeek Harness discovers local skills from `~/.dsh/skills` and gives that root
+precedence over `~/.agents/skills`:
+
+```bash
+python scripts/update.py --host deepseek
+```
+
+The installer copies the 13 SyberMem skills into `~/.dsh/skills` and leaves
+other hosts untouched. From a project root:
+
+```bash
+sybermem project refresh --host deepseek --root "." --format json
+```
+
+DeepSeek's `skill-filesystem` provider discovers `<name>/SKILL.md` bundles at
+that path. Automatic prompt-time delivery is not part of this phase. The
+DeepSeek CLI is not installed on this machine, so runtime discovery and live
+model use remain unverified.
+
 ### OpenCode
 
 For OpenCode plugin installation and lifecycle details, see [`.opencode/INSTALL.md`](.opencode/INSTALL.md).
