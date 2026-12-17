@@ -95,6 +95,26 @@ def test_rebuild_index_indexes_registered_project_without_index(tmp_path: Path, 
     assert rows[0]["record_id"] == "change-001"
 
 
+def test_rebuild_index_derives_numeric_uuid_successor(tmp_path: Path, monkeypatch) -> None:
+    decisions = tmp_path / ".sybermem/decisions"
+    decisions.mkdir(parents=True)
+    previous = "decision-1234567890abcdef1234567890abcdef"
+    current = "decision-9876543210abcdef1234567890abcdef"
+    for record_id, title, relation in [(previous, "Legacy timer", ""), (current, "Versioned reads", f"supersedes: {previous}")]:
+        (decisions / f"{record_id}.md").write_text(
+            f"---\ntype: decision\nrecord_id: {record_id}\ntitle: {title}\n{relation}\n---\n", encoding="utf-8")
+    monkeypatch.setattr(Path, "home", lambda: tmp_path)
+    monkeypatch.setattr(index_module, "load_registry", lambda: [
+        {"project_id": "project-1", "slug": "demo", "path": str(tmp_path)}])
+    monkeypatch.setattr(index_module, "update_registry_index_metadata", lambda *args, **kwargs: None)
+
+    rebuild_index()
+    result = search_workspace("Legacy timer")[0]
+    assert result["record_id"] == previous
+    assert result["freshness"] == "historical"
+    assert result["successor_record"] == current
+
+
 def test_search_workspace_returns_relation_metadata(tmp_path: Path, monkeypatch) -> None:
     # Given: an indexed workspace record with relation frontmatter fields
     db_path = tmp_path / "sybermem.db"

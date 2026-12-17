@@ -3,7 +3,7 @@ from __future__ import annotations
 import re
 from typing import Mapping, MutableMapping, Sequence, TypeAlias, TypedDict
 
-from .records import RECORD_ID_SUFFIX
+from .records import record_ids
 
 
 RetrievalValue: TypeAlias = str | float
@@ -25,9 +25,6 @@ class ContinuityMetadata(TypedDict):
     related_digest: str
     conflict_note: str
     summary: str
-
-
-RECORD_ID_RE = re.compile(rf"(?:change|decision|requirement|bug|norm|digest)-{RECORD_ID_SUFFIX}")
 
 
 def is_auto_trail(title: str, content: str) -> bool:
@@ -87,9 +84,9 @@ def classify_lifecycle(status: str, superseded_by: str, archived: bool, declared
     if explicit:
         return explicit
     normalized = (status or '').strip().lower()
-    if superseded_by:
+    if superseded_by or normalized == 'superseded':
         return 'superseded'
-    if archived:
+    if archived or normalized == 'archived':
         return 'archived'
     if normalized in TERMINAL_STATUSES:
         return 'resolved'
@@ -134,7 +131,7 @@ def derive_continuity_metadata(
 
 def apply_successor_guidance(rows: Sequence[MutableMapping[str, RetrievalValue]], all_rows: Sequence[Mapping[str, RetrievalValue]]) -> None:
     by_id = {_row_text(row, 'record_id'): row for row in all_rows if _row_text(row, 'record_id')}
-    _derive_superseded_by_from_supersedes(all_rows, by_id)
+    derive_superseded_by(by_id)
     for row in rows:
         source = by_id.get(_row_text(row, 'record_id'), row)
         if _row_text(source, 'superseded_by'):
@@ -163,10 +160,7 @@ def compact_abstention_row(query: str, candidates: Sequence[Mapping[str, Retriev
     return {'result': 'no_reliable_recall', 'reason': reason, 'query': query}
 
 
-def _derive_superseded_by_from_supersedes(
-    all_rows: Sequence[Mapping[str, RetrievalValue]],
-    by_id: Mapping[str, Mapping[str, RetrievalValue]],
-) -> None:
+def derive_superseded_by(by_id: Mapping[str, Mapping[str, RetrievalValue]]) -> None:
     """Derive the inverse edge so `supersedes` and `superseded_by` are interchangeable.
 
     A record A declaring `supersedes: B` means B is `superseded_by: A`. The successor /
@@ -176,9 +170,10 @@ def _derive_superseded_by_from_supersedes(
     the inverse in memory only (never written to Markdown), and never overwrite a `superseded_by`
     the target already declares.
     """
-    for row in all_rows:
-        source_id = _row_text(row, 'record_id')
-        for target_id in _record_ids(_row_text(row, 'supersedes')):
+    for source_id, row in by_id.items():
+        if not source_id:
+            continue
+        for target_id in record_ids(_row_text(row, 'supersedes')):
             if not target_id or target_id == source_id:
                 continue
             target = by_id.get(target_id)
@@ -217,7 +212,7 @@ def _resolve_current_id(record_id: str, by_id: Mapping[str, Mapping[str, Retriev
 
 
 def _fix_successor_id(record_id: str, by_id: Mapping[str, Mapping[str, RetrievalValue]], visited: set[str]) -> str:
-    candidates = [row for row in by_id.values() if record_id in _record_ids(_row_text(row, 'fixes'))]
+    candidates = [row for row in by_id.values() if record_id in record_ids(_row_text(row, 'fixes'))]
     current = [row for row in candidates if _is_current_target(row)]
     if current:
         newest = max(current, key=lambda candidate: _row_text(candidate, 'created_at'))
@@ -233,12 +228,8 @@ def _is_current_target(row: Mapping[str, RetrievalValue]) -> bool:
     return _row_text(row, 'authority') != 'evidence' and _row_text(row, 'lifecycle') == 'active' and _row_text(row, 'freshness') == 'current'
 
 
-def _record_ids(value: str) -> tuple[str, ...]:
-    return tuple(dict.fromkeys(RECORD_ID_RE.findall(value)))
-
-
 def _first_record_id(value: str) -> str:
-    ids = _record_ids(value)
+    ids = record_ids(value)
     return ids[0] if ids else ''
 
 

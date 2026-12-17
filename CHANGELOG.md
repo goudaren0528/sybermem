@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+## 0.10.1 - 2026-12-16
+
+### Fixed
+- Relation lookups distinguish full UUIDs from legacy three-digit IDs sharing the same prefix. Rebuilt indexes recognize replacement decisions without editing the original records.
+- Automatic recall recognizes meaningful exact titles and distinctive Chinese topic labels, including labels on English records. Partial matches still require corroborating evidence.
+
+### Changed
+- Memory-writing skills follow the user's requested language, default to the language of the request and fall back to English when unclear. Existing records are not translated.
+
 ## 0.10.0 - 2026-12-16
 
 ### Added

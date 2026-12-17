@@ -1,9 +1,8 @@
 from __future__ import annotations
 
-import re
 from typing import Final, TypeAlias
 
-from .records import RECORD_ID_SUFFIX
+from .records import record_ids
 
 
 SearchValue: TypeAlias = str | float | list[str] | dict[str, float]
@@ -11,7 +10,6 @@ SearchRow: TypeAlias = dict[str, SearchValue]
 
 RELATION_FIELDS: Final = ("implements", "fixes", "related", "superseded_by", "supersedes")
 MAX_EXPLICIT_RELATION_EXPANSIONS: Final = 20
-RECORD_ID_RE: Final = re.compile(rf"(?:change|decision|requirement|bug|norm|digest)-{RECORD_ID_SUFFIX}")
 
 
 def expand_typed_relations(
@@ -62,7 +60,7 @@ def _relation_adjacency(rows: list[SearchRow]) -> dict[str, list[tuple[str, str]
         if not source_id:
             continue
         for relation in RELATION_FIELDS:
-            for target_id in RECORD_ID_RE.findall(_text(row, relation)):
+            for target_id in record_ids(_text(row, relation)):
                 if target_id == source_id or target_id not in known_ids:
                     continue
                 adjacency.setdefault(source_id, []).append((target_id, relation))

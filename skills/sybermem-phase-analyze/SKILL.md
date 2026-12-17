@@ -26,6 +26,8 @@ Implementation note for PowerShell examples: store the chosen executable in `$Sy
 
 ## Core Invariants
 
+Write new phase titles in the user's language for this request unless an explicit memory language is specified. Use English when unclear. Preserve JSON keys, record identifiers and existing source text.
+
 - **Agent semantic grouping is the primary path, persisted via `sybermem project phase analyze --from-json <file>`; mechanical grouping (`phase analyze` without `--from-json`) is only a fallback when agent grouping is unavailable.**
 - **Phase analysis auto-confirms structure. There is no separate confirmation step — the agent grouping IS the confirmed phase set.**
 - **No re-analysis may append contradictory duplicate candidates blindly.**

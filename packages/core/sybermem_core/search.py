@@ -6,7 +6,7 @@ from typing import TypeAlias
 
 from .digest_coverage import digest_coverage_verdict
 from .project import resolve_project_root
-from .records import iter_record_files, parse_project_yaml, parse_record_file
+from .records import RECORD_ID_RE, iter_record_files, parse_project_yaml, parse_record_file, record_ids
 from .relation_expansion import expand_typed_relations
 from .retrieval import (
     apply_successor_guidance,
@@ -14,7 +14,7 @@ from .retrieval import (
     compact_abstention_row,
     derive_continuity_metadata,
 )
-from .search_query import QueryTerms, query_terms, score_row
+from .search_query import CJK_RE, QueryTerms, query_terms, score_row
 from .semantic_recall import semantic_scores
 from .workspace_search import WorkspaceIndexIncompatibleError, search_workspace, workspace_index_staleness
 
@@ -219,13 +219,12 @@ def _annotate_digest_coverage(root: Path, rows: list[SearchRow]) -> None:
                 row["conflict_note"] = "digest source records changed after this digest was written; regenerate before relying on it"
 
 
-def _match_type(query: str, row: SearchRow, terms: QueryTerms) -> str:
-    q = query.lower().strip()
+def _match_type(row: SearchRow, terms: QueryTerms) -> str:
     record_id = _text(row, "record_id").lower()
-    if record_id and record_id in q:
+    if record_id and record_id in terms.ascii:
         return "record-id"
     relation_text = f"{_text(row, 'fixes')} {_text(row, 'implements')} {_text(row, 'related')}".lower()
-    if any(term in relation_text for term in terms.all):
+    if any(target in terms.ascii for target in record_ids(relation_text)):
         return "relation"
     topics = _text(row, "topics").lower()
     if any(term in topics for term in terms.all):
@@ -245,8 +244,33 @@ def _related_digest_ids(row: SearchRow) -> set[str]:
     return ids
 
 
-def _compact_match_allowed(score: float, match: str, matched_fields: int) -> bool:
-    return match in {"record-id", "relation", "semantic"} or (score >= 5 and matched_fields >= 2)
+def _compact_match_allowed(row: SearchRow) -> bool:
+    if row.get("exact_match") or row.get("match") in {"record-id", "relation", "semantic"}:
+        return True
+    return float(row.get("score", 0.0)) >= 5 and int(_text(row, "matched_fields") or "0") >= 2
+
+
+def _exact_match(row: SearchRow, field: str, score: float) -> None:
+    row["exact_match"] = field
+    row["score"] = score
+    row["matched_fields"] = "1"
+    row["matched_fields_detail"] = [field]
+    row["score_breakdown"] = {field: score}
+
+
+def _promote_unique_topics(query: str, rows: list[SearchRow]) -> None:
+    candidates: dict[str, list[SearchRow]] = {}
+    for row in rows:
+        if row.get("match") != "topic" or row.get("authority") != "authoritative" or row.get("freshness") != "current":
+            continue
+        for topic in set(_text(row, "topics").split(",")):
+            if len(topic) >= 4 and topic in query and CJK_RE.fullmatch(topic):
+                candidates.setdefault(topic, []).append(row)
+    for matches in candidates.values():
+        if len(matches) == 1:
+            row = matches[0]
+            if not _compact_match_allowed(row) or not _is_high_signal(row):
+                _exact_match(row, "topic", max(float(row["score"]), HIGH_SIGNAL_SCORE_FLOOR))
 
 
 def _add_semantic_supplement(query: str, lexical_rows: list[SearchRow]) -> list[SearchRow]:
@@ -353,8 +377,9 @@ def search_project(query: str, *, automatic: bool = False) -> list[SearchRow]:
     project_id = meta.get("project_id", "")
     slug = meta.get("slug", root.name)
     results: list[SearchRow] = []
-    q = query.lower()
+    q = query.strip().lower()
     terms = query_terms(query)
+    id_query = RECORD_ID_RE.fullmatch(q)
     all_rows = _load_all_rows(root, project_id, slug)
     digest_coverage = _digest_coverage(all_rows)
     archived_ids = _archived_record_ids(root)
@@ -363,10 +388,18 @@ def search_project(query: str, *, automatic: bool = False) -> list[SearchRow]:
         if not terms.all and _text(row, "record_id").lower() != q:
             continue
         haystack = f"{_text(row, 'record_id')} {_text(row, 'title')} {_text(row, 'content')} {_text(row, 'topics')} {_text(row, 'fixes')} {_text(row, 'implements')} {_text(row, 'related')}".lower()
+        if id_query and (q not in haystack or q not in record_ids(haystack)):
+            continue
         if q in haystack:
-            row["score"] = 100.0 if _text(row, "record_id").lower() == q else 10.0
-            row["matched_fields"] = "1" if _text(row, "record_id").lower() == q else "2"
-            match = _match_type(query, row, terms)
+            match = _match_type(row, terms)
+            if match == "record-id":
+                row["score"] = 100.0
+                row["matched_fields"] = "1"
+            elif terms.is_meaningful and q == _text(row, "title").strip().lower():
+                _exact_match(row, "title", 21.0)
+            else:
+                row["score"] = 10.0
+                row["matched_fields"] = "2"
             enriched = _with_retrieval_metadata(row, match_reason=match, related_digest=_related_digest(row, digest_coverage), archived=_text(row, "record_id") in archived_ids)
             enriched["match"] = match
             results.append(enriched)
@@ -387,13 +420,15 @@ def search_project(query: str, *, automatic: bool = False) -> list[SearchRow]:
             enriched["match"] = "relation-expanded"
             results.append(enriched)
     apply_successor_guidance(results, guidance_rows)
+    if terms.cjk:
+        _promote_unique_topics(q, results)
     if automatic:
         current = {_text(item, "record_id"): item for item in guidance_rows}
         replacements: dict[str, SearchRow] = {}
         for row in results:
             successor = _text(row, "successor_record")
             if (not successor or successor not in current or _text(row, "lifecycle") != "superseded"
-                    or _text(row, "authority") == "evidence" or not _is_high_signal(row)):
+                    or _text(row, "authority") == "evidence" or not _compact_match_allowed(row) or not _is_high_signal(row)):
                 continue
             source = _text(row, "record_id")
             replacements[successor] = {**current[successor], "match": "successor", "match_reason": "successor",
@@ -419,7 +454,7 @@ def compact_project_search(query: str, limit: int = 3, *, include_abstention: bo
 
 def _compact_rows(query: str, rows: list[SearchRow], limit: int, *, include_abstention: bool) -> list[SearchRow]:
     candidates = rows
-    rows = [row for row in rows if _text(row, "authority") != "evidence" and _compact_match_allowed(float(row.get("score", 0.0) or 0.0), _text(row, "match"), int(_text(row, "matched_fields") or "0"))]
+    rows = [row for row in rows if _text(row, "authority") != "evidence" and _compact_match_allowed(row)]
     has_current = any(_text(row, "freshness") in {"current", "conflicted"} for row in rows)
     if not has_current:
         rows = []
@@ -449,6 +484,8 @@ def _digest_staleness_rank(row: SearchRow) -> int:
 def _compact_sort_key(row: SearchRow) -> tuple[int, int, int, int, int, int]:
     authority_rank = {"authoritative": 0, "summarized": 1, "evidence": 2}.get(_text(row, "authority") or "summarized", 3)
     specificity_rank = _MATCH_SPECIFICITY.get(_text(row, "match"), 4)
+    if row.get("exact_match") == "title":
+        specificity_rank = 1
     digest_staleness_rank = _digest_staleness_rank(row)
     freshness_rank = {"current": 0, "historical": 1, "stale": 2}.get(_text(row, "freshness") or "historical", 3)
     match_rank = -int(float(row.get("score", 0.0) or 0.0))

@@ -3,6 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 import re
 
+from .records import record_ids
+
 
 ASCII_STOP_TERMS = {
     "about",
@@ -85,7 +87,7 @@ def score_row(row: dict[str, str], terms: QueryTerms) -> OverlapScore | None:
     weighted = {
         "title": _field_overlap(fields["title"], terms) * 4,
         "topic": _field_overlap(fields["topic"], terms) * 3,
-        "relation": _field_overlap(fields["relation"], terms) * 3,
+        "relation": sum(target in terms.ascii for target in record_ids(fields["relation"])) * 3,
         "key_conclusion": _field_overlap(fields["key_conclusion"], terms) * 4,
         "related_files": min(_field_overlap(fields["related_files"], terms), 2),
         "body": min(_field_overlap(fields["body"], terms), 3),

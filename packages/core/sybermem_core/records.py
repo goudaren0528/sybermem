@@ -11,9 +11,15 @@ TOPIC_TAG_PATTERN: Final[re.Pattern[str]] = re.compile(r"#([a-zA-Z][a-zA-Z0-9_-]
 TOPIC_LIST_ITEM_PATTERN: Final[re.Pattern[str]] = re.compile(r"\s*-\s+(.*)")
 
 # Canonical record-id suffix: legacy 3-digit numeric or UUID4 hex (32 chars).
-# Shared so every ID parser accepts the same shape; see project_index.RECORD_ID_PATTERN
-# (anchored, record-type subset) and retrieval.RECORD_ID_RE (embedded, includes digest).
-RECORD_ID_SUFFIX: Final[str] = r"(?:\d{3}|[0-9a-f]{32})"
+# Shared by project_index.RECORD_ID_PATTERN and the embedded relation parser.
+RECORD_ID_SUFFIX: Final[str] = r"(?:[0-9a-f]{32}|\d{3})"
+RECORD_ID_RE: Final = re.compile(
+    rf"(?<![A-Za-z0-9_-])(?:change|decision|requirement|bug|norm|digest)-{RECORD_ID_SUFFIX}(?![A-Za-z0-9_-])"
+)
+
+
+def record_ids(value: str) -> tuple[str, ...]:
+    return tuple(dict.fromkeys(RECORD_ID_RE.findall(value)))
 
 
 def generate_record_id(record_type: str) -> str:

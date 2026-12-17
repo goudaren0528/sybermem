@@ -11,6 +11,8 @@ Create a durable theme digest in `.sybermem/theme-digests/` so future project un
 
 ## Core Invariants
 
+Write the new title, conclusions and prose in the user's language for this request unless an explicit memory language is specified. Use English when unclear. Preserve the selected topic, identifiers, required headings, field names, paths and exact quotations. Do not translate source records or existing digests.
+
 - **No theme digest without explicit source coverage.**
 - **Theme digests are topic-based. First version supports one topic slug only.**
 - **Coverage strategy is phase-digests-first-then-records.**
