@@ -52,6 +52,7 @@ def _sync_skills(source: Path, home: Path, remover: Path, host: str = "all") -> 
         ("claude", home / ".claude" / "skills", "Claude Code"),
         ("opencode", home / ".config" / "opencode" / "skills", "OpenCode"),
         ("codex", home / ".agents" / "skills", "Codex"),
+        ("deepseek", home / ".dsh" / "skills", "DeepSeek Harness"),
     ):
         if host not in ("all", client):
             continue
@@ -273,12 +274,12 @@ def _install_runtime(root: Path, home: Path, *, deploy_hooks: bool = True) -> No
 
 def install_from_checkout(root: Path, opencode_major: str | None = None, *, host: str = "all") -> None:
     """Refresh the shared runtime and selected user-level integrations."""
-    if host not in {"all", "claude", "codex", "opencode", "pi", "gemini", "antigravity"}:
+    if host not in {"all", "claude", "codex", "opencode", "pi", "gemini", "antigravity", "deepseek"}:
         raise ValueError("Unknown installation host")
     home = Path.home()
     remover = root / "scripts" / "safe-managed-remove.py"
     _sync_skills(root / "packages" / "claude-skills", home, remover, host)
-    _install_runtime(root, home, deploy_hooks=host not in {"pi", "gemini", "antigravity"})
+    _install_runtime(root, home, deploy_hooks=host not in {"pi", "gemini", "antigravity", "deepseek"})
     if host in ("all", "codex"):
         _install_codex_hooks(root, home)
     if host in ("all", "opencode"):
@@ -289,7 +290,7 @@ def install_from_checkout(root: Path, opencode_major: str | None = None, *, host
         _install_gemini(root, home, remover)
     if host == "antigravity":
         _install_antigravity(root, home)
-    runtime_label = "Global runtime deployed" if host in {"pi", "gemini", "antigravity"} else "Global hook runtime deployed"
+    runtime_label = "Global runtime deployed" if host in {"pi", "gemini", "antigravity", "deepseek"} else "Global hook runtime deployed"
     print(f"  [SyberMem] {runtime_label}; project settings NOT migrated. "
           "Run `sybermem project refresh` inside each project. Host acceptance remains unverified.")
     if host != "all":

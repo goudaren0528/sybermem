@@ -2,10 +2,15 @@
 
 ## Unreleased
 
-## 0.14.0 - 2026-12-17
+## 0.15.0 - 2026-12-17
 
 ### Added
 - Antigravity CLI support through `--host antigravity`, using `agy plugin install` to convert the Gemini extension into a native plugin with 14 skills and the opt-in hook. Project refresh and managed uninstall are included.
+- DeepSeek Harness skills support through `--host deepseek`, installing the 13 skills into the native `~/.dsh/skills` root. This avoids the lower-priority Codex `.agents` root and includes project refresh and managed uninstall.
+
+## 0.14.0 - 2026-12-17
+
+### Added
 
 ## 0.13.0 - 2026-12-17
 

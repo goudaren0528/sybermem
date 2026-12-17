@@ -18,7 +18,6 @@ These clients are candidates, **not currently verified integrations**. A client 
 
 | Client | First use case to verify |
 |---|---|
-| DeepSeek Harness | Confirm the target runtime and use its documented extension interface to retrieve a record. |
 
 Pi 1.9.1 now has an opt-in read-only integration through `--host pi`. It installs a
 dedicated extension and skills under `~/.pi/agent/` and supports `/sybermem-recall`
@@ -35,6 +34,11 @@ Antigravity CLI 1.5.29 can install the same extension through
 `agy plugin install`, which converts it to 14 skills plus the hook. The
 `--host antigravity` path was validated in an isolated HOME. A live model
 response and sibling-project isolation remain to be verified.
+
+DeepSeek Harness exposes local skills from `~/.dsh/skills` through its
+`skill-filesystem` provider, with higher precedence than `~/.agents/skills`.
+`--host deepseek` installs the 13 skills there; runtime discovery and live model
+use remain to be verified because the CLI is not installed here.
 
 ## Search quality and speed
 

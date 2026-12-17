@@ -378,7 +378,8 @@ def uninstall(home: Path, manifest_path: Path) -> None:
     _remove_gemini(home, manifest)
     _remove_antigravity(home, manifest)
     skill_names = [*manifest["skills"], *manifest.get("retired_skills", [])]
-    for root in (home / ".claude" / "skills", home / ".config" / "opencode" / "skills", home / ".agents" / "skills"):
+    for root in (home / ".claude" / "skills", home / ".config" / "opencode" / "skills",
+                 home / ".agents" / "skills", home / ".dsh" / "skills"):
         for name in skill_names:
             remove_child(root, name)
     runtime = home / ".claude" / "sybermem"

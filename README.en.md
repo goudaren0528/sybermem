@@ -54,7 +54,7 @@ sybermem search "catalog cache" --format json
 
 ### Install skills and initialize a new project
 
-Choose a client in the **SyberMem checkout**. The examples use Codex; substitute `claude`, `opencode`, `pi`, `gemini` or `antigravity` for another client. `--host all` installs Claude Code, OpenCode and Codex; Pi, Gemini and Antigravity use independent `--host` paths and do not rewrite other client settings. Clients share the runtime under `~/.claude/sybermem/cli`; Codex, Pi, Gemini or Antigravity does not require Claude Code. Back up custom settings first. The `PATH` change below lasts only for this terminal session.
+Choose a client in the **SyberMem checkout**. The examples use Codex; substitute `claude`, `opencode`, `pi`, `gemini`, `antigravity` or `deepseek` for another client. `--host all` installs Claude Code, OpenCode and Codex; other clients use independent `--host` paths and do not rewrite each other's settings. Clients share the runtime under `~/.claude/sybermem/cli`; none of the additional clients requires Claude Code. Back up custom settings first. The `PATH` change below lasts only for this terminal session.
 
 **macOS / Linux**
 
@@ -90,6 +90,7 @@ These are the user-level skills installed by the scripts. For plugin installatio
 | Pi | `/skill:sybermem-init-project` | `/skill:sybermem-record` | `/skill:sybermem-resume` | `/skill:sybermem-search` or `/sybermem-recall` |
 | Gemini CLI | `sybermem-init-project` skill | `sybermem-record` skill | `sybermem-resume` skill | `/sybermem:recall` or `sybermem-search` skill |
 | Antigravity | `sybermem-init-project` skill | `sybermem-record` skill | `sybermem-resume` skill | `recall` skill or `/sybermem:recall` |
+| DeepSeek Harness | `sybermem-init-project` skill | `sybermem-record` skill | `sybermem-resume` skill | `sybermem-search` skill |
 
 - **Claude Code:** check project settings with `claude doctor`. Version 2.1.348 reported no invalid hook types for the four generated handlers in isolation. Verify execution in a Git repository and avoid loading duplicate plugin hooks.
 - **Codex:** CLI 0.172.0 discovered 13 skills and five hooks in an isolated installation. Inspect `/skills` and `/hooks`. Trust only definitions you have reviewed. Discovery does not prove execution. See the [Codex guide](.codex/INSTALL.md).
@@ -97,6 +98,7 @@ These are the user-level skills installed by the scripts. For plugin installatio
 - **Pi:** version 1.9.1 discovered all 13 skills and the read-only `/sybermem-recall` command. Prompt-time injection is not automatic yet. The extension and dedicated skills live under `~/.pi/agent/` and do not install Codex or Claude configuration.
 - **Gemini CLI:** version 0.74.0 validated, installed and discovered all 13 skills in an isolated profile. The extension lives at `~/.gemini/extensions/sybermem`; use `/skills list` or `/sybermem:recall <question>`. The `BeforeAgent` automatic recall hook is opt-in: set `SYBERMEM_GEMINI_AUTO_RECALL=1` to enable it. When Codex is also installed, `~/.agents/skills/sybermem-*` may take precedence over the extension copies; the installer reports this.
 - **Antigravity:** `agy` 1.5.29 validates `--host antigravity`. The installer calls `agy plugin install` to convert the Gemini extension, producing 14 skills (13 SyberMem skills plus `recall`) and the hook. The plugin lives at `~/.gemini/config/plugins/sybermem`; no other client is modified. Automatic recall is off unless `SYBERMEM_GEMINI_AUTO_RECALL=1`.
+- **DeepSeek Harness:** `--host deepseek` installs the 13 skills under `~/.dsh/skills`. DeepSeek's local skill provider discovers that directory, and it takes precedence over Codex's `~/.agents/skills`. The DeepSeek CLI is not installed here, so runtime discovery and live model use remain unverified.
 
 ## Everyday commands
 

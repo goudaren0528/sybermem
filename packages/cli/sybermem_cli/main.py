@@ -745,7 +745,7 @@ def main() -> int:
     refresh_cmd = project_sub.add_parser("refresh")
     refresh_cmd.add_argument("--format", choices=["text", "json"], default="text")
     refresh_cmd.add_argument("--root", help="Exact existing directory to refresh (not an ancestor search starting point).")
-    refresh_cmd.add_argument("--host", choices=("auto", "claude", "codex", "opencode", "pi", "gemini", "antigravity"), default="auto",
+    refresh_cmd.add_argument("--host", choices=("auto", "claude", "codex", "opencode", "pi", "gemini", "antigravity", "deepseek"), default="auto",
                              help="Only configure Claude settings for claude or a detected Claude installation in auto mode.")
     refresh_cmd.set_defaults(func=cmd_project_refresh)
 
