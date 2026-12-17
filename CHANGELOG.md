@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.14.0 - 2026-12-17
+
+### Added
+- Antigravity CLI support through `--host antigravity`, using `agy plugin install` to convert the Gemini extension into a native plugin with 14 skills and the opt-in hook. Project refresh and managed uninstall are included.
+
 ## 0.13.0 - 2026-12-17
 
 ### Added

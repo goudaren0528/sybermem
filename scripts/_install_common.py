@@ -21,6 +21,7 @@ SKILLS: Final = (
 RETIRED_SKILLS: Final = ("sybermem-phase-confirm", "sybermem-team-publish", "sybermem-team-summary", "sybermem-link")
 PI_EXTENSION_MARKER: Final = "// SyberMem Pi extension"
 GEMINI_EXTENSION_NAME: Final = "sybermem"
+ANTIGRAVITY_PLUGIN_NAME: Final = "sybermem"
 # (event, source file, installed name, statusMessage shown in Codex UI, additionalContextLimit)
 # statusMessage is Codex's per-handler UI status line — the one visibility channel that
 # is reliably rendered in Codex Desktop, so the wording tells the user SyberMem is
@@ -124,6 +125,43 @@ def _install_gemini(root: Path, home: Path, remover: Path) -> None:
             "Gemini may prefer those Codex copies. Run --host codex to refresh them or use /sybermem:recall. "
             "A clean Gemini profile uses the extension copies."
         )
+
+
+def _install_antigravity(root: Path, home: Path) -> None:
+    source = root / "packages" / "gemini-extension"
+    target = home / ".gemini" / "config" / "plugins" / ANTIGRAVITY_PLUGIN_NAME
+    if target.exists() or target.is_symlink():
+        if target.is_symlink() or not target.is_dir():
+            raise RuntimeError("refusing to replace unsafe Antigravity plugin path")
+        try:
+            existing = json.loads((target / "plugin.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            raise RuntimeError("refusing to replace a custom Antigravity plugin") from exc
+        if existing.get("name") != ANTIGRAVITY_PLUGIN_NAME:
+            raise RuntimeError("refusing to replace a custom Antigravity plugin")
+    agy = shutil.which("agy")
+    if agy is None:
+        raise FileNotFoundError("agy CLI is required for --host antigravity")
+    env = {**os.environ, "HOME": str(home), "USERPROFILE": str(home), "NO_COLOR": "1"}
+    result = subprocess.run(
+        [agy, "plugin", "install", str(source)],
+        cwd=root,
+        env=env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        check=False,
+    )
+    if result.returncode != 0:
+        raise RuntimeError(f"agy plugin install failed: {result.stderr.strip() or result.stdout.strip()}")
+    try:
+        installed = json.loads((target / "plugin.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise RuntimeError("agy did not create a readable SyberMem plugin") from exc
+    if installed.get("name") != ANTIGRAVITY_PLUGIN_NAME:
+        raise RuntimeError("agy installed an unexpected plugin")
+    print("  [Antigravity] Installed converted SyberMem plugin. Restart agy, then use /skills or /sybermem:recall.")
 
 
 def _install_pi(root: Path, home: Path, remover: Path) -> None:
@@ -235,12 +273,12 @@ def _install_runtime(root: Path, home: Path, *, deploy_hooks: bool = True) -> No
 
 def install_from_checkout(root: Path, opencode_major: str | None = None, *, host: str = "all") -> None:
     """Refresh the shared runtime and selected user-level integrations."""
-    if host not in {"all", "claude", "codex", "opencode", "pi", "gemini"}:
+    if host not in {"all", "claude", "codex", "opencode", "pi", "gemini", "antigravity"}:
         raise ValueError("Unknown installation host")
     home = Path.home()
     remover = root / "scripts" / "safe-managed-remove.py"
     _sync_skills(root / "packages" / "claude-skills", home, remover, host)
-    _install_runtime(root, home, deploy_hooks=host not in {"pi", "gemini"})
+    _install_runtime(root, home, deploy_hooks=host not in {"pi", "gemini", "antigravity"})
     if host in ("all", "codex"):
         _install_codex_hooks(root, home)
     if host in ("all", "opencode"):
@@ -249,7 +287,9 @@ def install_from_checkout(root: Path, opencode_major: str | None = None, *, host
         _install_pi(root, home, remover)
     if host == "gemini":
         _install_gemini(root, home, remover)
-    runtime_label = "Global runtime deployed" if host in {"pi", "gemini"} else "Global hook runtime deployed"
+    if host == "antigravity":
+        _install_antigravity(root, home)
+    runtime_label = "Global runtime deployed" if host in {"pi", "gemini", "antigravity"} else "Global hook runtime deployed"
     print(f"  [SyberMem] {runtime_label}; project settings NOT migrated. "
           "Run `sybermem project refresh` inside each project. Host acceptance remains unverified.")
     if host != "all":

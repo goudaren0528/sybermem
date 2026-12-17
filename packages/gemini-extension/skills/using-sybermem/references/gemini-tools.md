@@ -7,3 +7,6 @@
 - Use `/sybermem:recall <question>` for a read-only lookup.
 - Automatic `BeforeAgent` recall is opt-in with `SYBERMEM_GEMINI_AUTO_RECALL=1`.
 - Session guidance is loaded from the extension's `GEMINI.md`.
+
+Antigravity uses `python scripts/update.py --host antigravity`; `agy plugin install`
+converts this extension into `~/.gemini/config/plugins/sybermem`.

@@ -174,6 +174,27 @@ def test_gemini_only_refresh_uses_its_templates_without_claude_wiring(tmp_path, 
     assert not settings.with_suffix(".json.sybermem.bak").exists()
 
 
+def test_antigravity_only_refresh_uses_its_templates_without_claude_wiring(tmp_path, monkeypatch):
+    antigravity_templates = tmp_path / "antigravity/project-files"
+    shutil.copytree(TEMPLATES, antigravity_templates)
+    monkeypatch.setattr(project_refresh, "GLOBAL_TEMPLATE_PROJECT_FILES",
+                        (tmp_path / "absent-claude", tmp_path / "absent-opencode",
+                         tmp_path / "absent-codex", tmp_path / "absent-pi",
+                         tmp_path / "absent-gemini", antigravity_templates))
+    monkeypatch.setattr(contract, "probe_claude_version",
+                        lambda: (_ for _ in ()).throw(AssertionError("Antigravity setup must not probe Claude Code")))
+    settings = tmp_path / ".claude/settings.json"
+    settings.parent.mkdir()
+    settings.write_bytes(b'{"custom":true}')
+
+    report = refresh_project(tmp_path, host="antigravity")
+
+    assert report["claude_hooks"] == "not_configured"
+    assert settings.read_bytes() == b'{"custom":true}'
+    assert (tmp_path / ".sybermem/hooks/user_prompt.py").is_file()
+    assert not settings.with_suffix(".json.sybermem.bak").exists()
+
+
 def test_project_deactivation_silences_codex_until_refresh(tmp_path):
     root = tmp_path / "project"
     home = tmp_path / "home"

@@ -18,7 +18,6 @@ These clients are candidates, **not currently verified integrations**. A client 
 
 | Client | First use case to verify |
 |---|---|
-| Antigravity | Query the active project's history without mixing in a sibling project. |
 | DeepSeek Harness | Confirm the target runtime and use its documented extension interface to retrieve a record. |
 
 Pi 1.9.1 now has an opt-in read-only integration through `--host pi`. It installs a
@@ -31,6 +30,11 @@ Gemini CLI 0.74.0 now has an opt-in extension at
 and a read-only `/sybermem:recall` command. A `BeforeAgent` hook can deliver
 recall automatically when `SYBERMEM_GEMINI_AUTO_RECALL=1` is set; it is off by
 default.
+
+Antigravity CLI 1.5.29 can install the same extension through
+`agy plugin install`, which converts it to 14 skills plus the hook. The
+`--host antigravity` path was validated in an isolated HOME. A live model
+response and sibling-project isolation remain to be verified.
 
 ## Search quality and speed
 

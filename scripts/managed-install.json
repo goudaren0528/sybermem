@@ -24,6 +24,8 @@
   "pi_extension_marker": "// SyberMem Pi extension",
   "gemini_extension_dir": ".gemini/extensions/sybermem",
   "gemini_extension_name": "sybermem",
+  "antigravity_plugin_dir": ".gemini/config/plugins/sybermem",
+  "antigravity_plugin_name": "sybermem",
   "opencode_plugin": ".config/opencode/plugins/sybermem.ts",
   "opencode_installer": "opencode-install.py"
 }
