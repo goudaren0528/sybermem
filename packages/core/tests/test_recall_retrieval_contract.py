@@ -86,6 +86,48 @@ def test_typed_expansion_requires_a_complete_id(tmp_path, monkeypatch):
         assert [row["record_id"] for row in high_signal_recall_hints(query)[0]] == ["requirement-123"]
 
 
+def test_exact_id_prompt_suppresses_unrelated_topic_matches(tmp_path, monkeypatch):
+    write_project(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    target = "decision-11111111111111111111111111111111"
+    unrelated = "decision-22222222222222222222222222222222"
+    write_record(tmp_path, "decisions", "target.md", ["type: decision", f"record_id: {target}",
+                 "title: Live handoff token", "topics: [live, handoff]",
+                 "key_conclusion: Target token TARGET-11"], "Target")
+    write_record(tmp_path, "decisions", "unrelated.md", ["type: decision", f"record_id: {unrelated}",
+                 "title: Other live cache", "topics: [live, cache]",
+                 "key_conclusion: Other token OTHER-22"], "Other")
+    query = f"Use {target} as the record ID. What is its live token? Reply with the token only."
+    assert [row["record_id"] for row in high_signal_recall_hints(query)[0]] == [target]
+    assert [row["record_id"] for row in search_project(query)] == [target]
+
+
+def test_exact_title_prompt_suppresses_generic_title_matches(tmp_path, monkeypatch):
+    write_project(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    write_record(tmp_path, "decisions", "exact.md", ["type: decision", "record_id: decision-001",
+                 "title: Catalog cache", "topics: [catalog]", "key_conclusion: Exact title"],
+                 "Exact")
+    write_record(tmp_path, "decisions", "generic.md", ["type: decision", "record_id: decision-002",
+                 "title: Catalog cache policy", "topics: [catalog]", "key_conclusion: Generic title"],
+                 "Generic")
+    rows = search_project("Catalog cache")
+    assert [row["record_id"] for row in rows] == ["decision-001"]
+    assert rows[0]["exact_match"] == "title"
+
+
+def test_search_reads_uncommitted_record_with_stale_index(tmp_path, monkeypatch):
+    write_project(tmp_path)
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / ".sybermem/INDEX.md").write_text("# SyberMem Index\n\n## Key Conclusions\n", encoding="utf-8")
+    write_record(tmp_path, "decisions", "fresh.md", ["type: decision", "record_id: decision-001",
+                 "title: Fresh uncommitted decision", "topics: [fresh-topic]",
+                 "key_conclusion: Fresh token FRESH-77"], "Uncommitted")
+    rows = search_project("Fresh uncommitted decision")
+    assert [row["record_id"] for row in rows] == ["decision-001"]
+    assert rows[0]["exact_match"] == "title"
+
+
 def test_precise_recall_matches_title_and_full_chinese_topic(tmp_path, monkeypatch):
     write_project(tmp_path)
     monkeypatch.chdir(tmp_path)
