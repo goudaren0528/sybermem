@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.17.0 - 2026-12-17
+
 ### Changed
 - `sybermem resume` now keeps recent work and a non-phase next action when the
   phase index is stale or missing; phase analysis remains optional maintenance
