@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.12.1 - 2026-12-17
+
+### Fixed
+- Gemini installation now warns when Codex has higher-precedence SyberMem skills in `~/.agents/skills`, which can shadow the extension copies. Documented the mixed-profile behavior and the read-only command fallback.
+
 ## 0.12.0 - 2026-12-17
 
 ### Added

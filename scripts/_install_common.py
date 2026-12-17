@@ -117,6 +117,13 @@ def _install_gemini(root: Path, home: Path, remover: Path) -> None:
         if temporary.exists():
             shutil.rmtree(temporary)
     print("  [Gemini] Installed SyberMem extension. Restart Gemini, then use /skills or /sybermem:recall.")
+    codex_skills = [name for name in SKILLS if (home / ".agents" / "skills" / name).is_dir()]
+    if codex_skills:
+        print(
+            f"  [Gemini] Note: {len(codex_skills)} SyberMem skills also exist in ~/.agents/skills; "
+            "Gemini may prefer those Codex copies. Run --host codex to refresh them or use /sybermem:recall. "
+            "A clean Gemini profile uses the extension copies."
+        )
 
 
 def _install_pi(root: Path, home: Path, remover: Path) -> None:

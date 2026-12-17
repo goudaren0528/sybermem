@@ -149,6 +149,11 @@ managed extension and preserves other extensions and project history.
 Gemini CLI 0.74.0 was validated with `extensions validate`, isolated installation
 and `skills list`. A live model response remains unverified.
 
+If Codex is also installed, Gemini reports that `~/.agents/skills/sybermem-*`
+has higher precedence than the extension copies. Keep those Codex copies current
+with `--host codex`, use `/sybermem:recall`, or use a clean Gemini profile. The
+installer prints the same warning when it detects this setup.
+
 ### OpenCode
 
 For OpenCode plugin installation and lifecycle details, see [`.opencode/INSTALL.md`](.opencode/INSTALL.md).

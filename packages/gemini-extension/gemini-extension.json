@@ -1,7 +1,7 @@
 {
   "name": "sybermem",
   "description": "Read-only project memory and decision lookup for Gemini CLI",
-  "version": "0.12.0",
+  "version": "0.12.1",
   "author": "goudaren0528",
   "homepage": "https://github.com/goudaren0528/sybermem",
   "repository": "https://github.com/goudaren0528/sybermem",
