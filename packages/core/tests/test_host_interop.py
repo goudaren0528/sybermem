@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import runpy
+import shutil
 import subprocess
 import sys
 
@@ -130,6 +131,26 @@ def test_explicit_codex_setup_preserves_claude_settings(tmp_path, monkeypatch):
     report = refresh_project(tmp_path, (TEMPLATES,), host="codex")
     assert report["overall"] == "updated"
     assert settings.read_bytes() == b'{"custom":true}'
+    assert not settings.with_suffix(".json.sybermem.bak").exists()
+
+
+def test_pi_only_refresh_uses_its_templates_without_claude_wiring(tmp_path, monkeypatch):
+    pi_templates = tmp_path / "pi/project-files"
+    shutil.copytree(TEMPLATES, pi_templates)
+    monkeypatch.setattr(project_refresh, "GLOBAL_TEMPLATE_PROJECT_FILES",
+                        (tmp_path / "absent-claude", tmp_path / "absent-opencode",
+                         tmp_path / "absent-codex", pi_templates))
+    monkeypatch.setattr(contract, "probe_claude_version",
+                        lambda: (_ for _ in ()).throw(AssertionError("Pi setup must not probe Claude Code")))
+    settings = tmp_path / ".claude/settings.json"
+    settings.parent.mkdir()
+    settings.write_bytes(b'{"custom":true}')
+
+    report = refresh_project(tmp_path, host="pi")
+
+    assert report["claude_hooks"] == "not_configured"
+    assert settings.read_bytes() == b'{"custom":true}'
+    assert (tmp_path / ".sybermem/hooks/user_prompt.py").is_file()
     assert not settings.with_suffix(".json.sybermem.bak").exists()
 
 

@@ -1,6 +1,6 @@
 ---
 name: sybermem-install
-description: Use when a new user wants to install the complete SyberMem system from inside an agent conversation for the first time, on a machine that has no SyberMem CLI, plugin, hooks, or other SyberMem skills yet. Orchestrates the official remote install script, verifies all three hosts (Claude Code / OpenCode / Codex) are ready, then initializes the current project. Triggers on "install sybermem", "安装 sybermem", "一键安装 sybermem", "setup sybermem from scratch".
+description: Use when a new user wants to install the complete SyberMem system from inside an agent conversation for the first time, on a machine that has no SyberMem CLI, plugin, hooks, or other SyberMem skills yet. Orchestrates the official remote install script, verifies the selected hosts (Claude Code / OpenCode / Codex, optional Pi) are ready, then initializes the current project. Triggers on "install sybermem", "安装 sybermem", "一键安装 sybermem", "setup sybermem from scratch".
 ---
 
 # sybermem-install Skill
@@ -21,10 +21,14 @@ then verifies each host's staged readiness and initializes the current project.
 
 **What it does:** installs the complete SyberMem system from inside the conversation.
 It downloads and runs the official installer (the same one behind the one-line
-`curl | bash` / `irm | iex` commands), so it lands skills for all three hosts, the
+`curl | bash` / `irm | iex` commands), so it lands skills for the three default hosts, the
 Codex hooks, the Claude launchers, the `sybermem` CLI (a Python venv), the OpenCode
 plugin, and the version marker. Then it checks each host is wired up and — if you are
 inside a project — initializes that project's `.sybermem/`.
+
+Pi is opt-in: run `python scripts/update.py --host pi` from the checkout. It installs
+a dedicated Pi extension and skills under `~/.pi/agent/` without changing Codex or
+Claude settings. Use `/sybermem-recall <question>` for a read-only lookup.
 
 **When to run:** on a brand-new machine, or one that has this skill but nothing else
 of SyberMem yet. To *refresh* an already-installed machine, use `/sybermem-update`
@@ -101,7 +105,7 @@ Pick the official remote install script form by OS/shell, in this order (matchin
    ```
 
 The remote script downloads the repository archive, extracts it, and installs the full
-system (skills for all three hosts, Codex hooks + `hooks.json` handlers, Claude
+system (skills for the three default hosts, Codex hooks + `hooks.json` handlers, Claude
 launchers, the `sybermem` CLI venv, the OpenCode plugin, and the `VERSION` marker). Do
 not reimplement those steps here — the script is the single source of truth.
 
@@ -125,11 +129,11 @@ The installer banner then prints generic next-step guidance mentioning
 of this skill** — it targets terminal users; continue with the CLI-first Step 6 instead
 (those slash skills are not hot-loaded in the current session anyway).
 
-### Step 5: Verify all three hosts + the shared CLI in stages
+### Step 5: Verify the default hosts + the shared CLI in stages
 
 Verify each host explicitly and report an honest per-host verdict. For OpenCode, separate **installed/hash-checked**, **loader-verified** and **function-verified**; never call the latter two ready from files alone.
-Note: the installer itself *creates* the user-level integration directories for all
-three hosts (skills dirs, and — when the corresponding app root exists — the plugin /
+Note: the installer itself *creates* the user-level integration directories for the
+three default hosts (skills dirs, and — when the corresponding app root exists — the plugin /
 hooks / launchers). So after install, base-dir existence is expected and is **not**
 evidence the host app was previously present. Do not report "host not present" merely
 because a dir was just created. Judge each host by whether its expected managed files
@@ -278,7 +282,7 @@ If you catch yourself doing any of these, STOP:
 This skill is complete when:
 
 - the official remote install script ran and reached its completion banner
-- all three hosts were verified and reported as ready / skipped / error
+- the three default hosts, plus Pi when selected, were verified and reported as ready / skipped / error
 - the shared CLI was verified ready (or its failure was honestly reported)
 - project setup: explicit `--root` result matched the confirmed target and `overall` was `fresh` or `updated`, or setup was honestly deferred/skipped/failed
 - the user received an install summary with version, per-host readiness, and next steps

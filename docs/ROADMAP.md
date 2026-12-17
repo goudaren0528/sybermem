@@ -18,10 +18,14 @@ These clients are candidates, **not currently verified integrations**. A client 
 
 | Client | First use case to verify |
 |---|---|
-| Pi | Retrieve a project decision in a new session through a supported extension or tool. |
 | Gemini CLI | Discover the integration and read a decision created outside Gemini. |
 | Antigravity | Query the active project's history without mixing in a sibling project. |
 | DeepSeek Harness | Confirm the target runtime and use its documented extension interface to retrieve a record. |
+
+Pi 1.9.1 now has an opt-in read-only integration through `--host pi`. It installs a
+dedicated extension and skills under `~/.pi/agent/` and supports `/sybermem-recall`
+without changing Codex or Claude settings. Automatic prompt-time delivery for Pi
+remains planned.
 
 ## Search quality and speed
 

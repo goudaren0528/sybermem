@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.11.0 - 2026-12-17
+
+### Added
+- Pi 1.9.1 support through `--host pi`: a dedicated extension and skill directory, `/sybermem-recall` for read-only project lookup, `sybermem project refresh --host pi`, idempotent installation and managed uninstall. Prompt-time injection remains opt-in for a later phase.
+
 ## 0.10.1 - 2026-12-16
 
 ### Fixed

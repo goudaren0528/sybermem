@@ -10,7 +10,7 @@ description: Use when uninstalling, removing, disabling, deactivating, or cleani
 Safe uninstall router for SyberMem. It protects project history by default and separates two very different operations:
 
 - **Project-level deactivation**: stop SyberMem runtime takeover in the current project while preserving `.sybermem/` records.
-- **Global uninstall**: remove user-level SyberMem skills, CLI/runtime, Claude launchers, OpenCode plugin, and Codex hooks; never delete project `.sybermem/` records.
+- **Global uninstall**: remove user-level SyberMem skills, CLI/runtime, Claude launchers, OpenCode plugin, Codex hooks, and the managed Pi extension/skills; never delete project `.sybermem/` records.
 
 ## Hard Gate
 
@@ -70,7 +70,7 @@ Only after explicit current-turn confirmation:
 "$SYBERMEM_CLI" uninstall --scope global --yes --format json
 ```
 
-Expected result: `status == "global_uninstalled"` and `history_preserved == true`. Explain that user-level skills/hooks/plugin/CLI were removed and project `.sybermem/` histories were not removed.
+Expected result: `status == "global_uninstalled"` and `history_preserved == true`. Explain that user-level skills/hooks/plugin/Pi extension/CLI were removed and project `.sybermem/` histories were not removed.
 
 ## Fallbacks
 

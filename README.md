@@ -54,7 +54,7 @@ sybermem search "商品缓存" --format json
 
 ### 安装技能并初始化新项目
 
-在 **SyberMem 源码目录**选择宿主。下面以 Codex 为例，使用 Claude Code 或 OpenCode 时把 `codex` 换成 `claude` 或 `opencode`。需要全部接入时用 `--host all`。各宿主共用 `~/.claude/sybermem/cli` 下的运行环境，不需要安装 Claude Code 才能用 Codex。请先备份自定义配置。下面的 `PATH` 调整只影响当前终端。
+在 **SyberMem 源码目录**选择宿主。下面以 Codex 为例，使用 Claude Code、OpenCode 或 Pi 时把 `codex` 换成 `claude`、`opencode` 或 `pi`。`--host all` 安装 Claude Code、OpenCode 和 Codex；Pi 使用独立的 `--host pi`，不会改写 Codex 或 Claude 配置。各宿主共用 `~/.claude/sybermem/cli` 下的运行环境，不需要安装 Claude Code 才能用 Codex 或 Pi。请先备份自定义配置。下面的 `PATH` 调整只影响当前终端。
 
 **macOS / Linux**
 
@@ -73,7 +73,7 @@ sybermem version
 ```
 
 1. 在要保存记忆的**目标项目根目录**打开新会话，而不是在刚克隆的 SyberMem 目录里初始化。
-2. 用下表的初始化技能确认写入目录，或在目标项目根目录执行 `sybermem project refresh --host codex --root "." --format json`。它会创建 `.sybermem/` 并按需更新 `.gitignore`。指定 `codex` 或 `opencode` 不会改写 `.claude/settings.json`。
+2. 用下表的初始化技能确认写入目录，或在目标项目根目录执行 `sybermem project refresh --host codex --root "." --format json`。它会创建 `.sybermem/` 并按需更新 `.gitignore`。指定 `codex`、`opencode` 或 `pi` 不会改写 `.claude/settings.json`。
 3. 用记录技能保存上面的示例决策，再执行 `sybermem search "商品缓存"`。看到带 ID 的决策后，打开 Markdown 核对原因。
 
 **从旧版升级：** 先更新所用宿主，再对已有项目执行同一条刷新命令。多个客户端共用一个项目时，单独执行一次 `--host claude` 的项目刷新来接入 Claude Code。新克隆的项目会从已有记录重建缺失的本机索引。
@@ -87,10 +87,12 @@ sybermem version
 | Claude Code | `/sybermem-init-project` | `/sybermem-record` | `/sybermem-resume` | `/sybermem-search` |
 | Codex | `$sybermem-init-project` | `$sybermem-record` | `$sybermem-resume` | `$sybermem-search` |
 | OpenCode | `sybermem-init-project` | `sybermem-record` | `sybermem-resume` | `sybermem-search` |
+| Pi | `/skill:sybermem-init-project` | `/skill:sybermem-record` | `/skill:sybermem-resume` | `/skill:sybermem-search` 或 `/sybermem-recall` |
 
 - **Claude Code**：用 `claude doctor` 检查项目设置。已在 2.1.348 验证生成的四个钩子不再报告无效类型。请在 Git 仓库中验证实际触发，避免同时加载重复的插件钩子。
 - **Codex**：CLI 0.172.0 在隔离安装中识别出 13 个技能和 5 个钩子。用 `/skills` 和 `/hooks` 核对，只信任你审阅过的定义。识别不代表已执行。见 [Codex 指南](.codex/INSTALL.md)。
 - **OpenCode**：按技能名请求调用。自动召回需要与宿主版本匹配的插件。重启后检查加载状态，再用已知记录验证。见 [OpenCode 指南](.opencode/INSTALL.md)。
+- **Pi**：已在 1.9.1 验证 13 个技能发现和 `/sybermem-recall` 只读查询。当前不自动注入提示；用 `/sybermem-recall <问题>` 主动检索。扩展和专用技能位于 `~/.pi/agent/`，不会安装 Codex 或 Claude 配置。
 
 ## 常用操作
 

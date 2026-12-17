@@ -97,6 +97,31 @@ git clone https://github.com/goudaren0528/sybermem.git
 cd sybermem; .\scripts\install.ps1
 ```
 
+### Pi
+
+Pi support is opt-in and does not modify Codex, Claude Code or OpenCode files:
+
+```bash
+python scripts/update.py --host pi
+export PATH="$HOME/.claude/sybermem/cli:$PATH"
+sybermem version
+```
+
+In the target project root:
+
+```bash
+sybermem project refresh --host pi --root "." --format json
+```
+
+The installer writes `~/.pi/agent/extensions/sybermem.ts` and the 13 skills under
+`~/.pi/agent/sybermem/skills`. Use `/sybermem-recall <question or record ID>` for a
+read-only lookup, or `/skill:sybermem-search` for the full search skill. Automatic
+prompt-time injection is not implemented for Pi yet. A global uninstall removes the
+managed Pi extension and skills while preserving project `.sybermem/` history.
+
+Pi 1.9.1 was tested with an isolated agent directory and RPC command discovery. A
+real model response and automatic delivery remain unverified.
+
 ### OpenCode
 
 For OpenCode plugin installation and lifecycle details, see [`.opencode/INSTALL.md`](.opencode/INSTALL.md).

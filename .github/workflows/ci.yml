@@ -87,6 +87,8 @@ jobs:
       - name: OpenCode plugin tests
         working-directory: packages/opencode-plugin
         run: bun test tests
+      - name: Pi extension tests
+        run: bun test packages/pi-extension
 
   install-smoke:
     name: distribution and install (${{ matrix.os }})
