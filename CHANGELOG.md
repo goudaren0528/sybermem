@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+## 0.17.1 - 2026-12-17
+
+### Changed
+- The record skill now states that an explicit `/sybermem-record` request for
+  one unambiguous record is the write authorization. It writes immediately and
+  does not ask a second confirmation; only ambiguity, duplicates/conflicts,
+  multiple records, or relation overwrites prompt for a choice.
+
 ## 0.17.0 - 2026-12-17
 
 ### Changed
