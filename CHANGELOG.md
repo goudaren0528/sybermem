@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.18.0 - 2026-12-20
+
+### Added
+- Added a read-only `sybermem record propose --format json` path that drafts a record from current Git changes and recent project context without writing Markdown or rebuilding the index.
+- Codex Stop can surface the bounded draft and direct the user to `/sybermem-record`; the explicit save request remains the write authorization.
+
 ## 0.17.1 - 2026-12-17
 
 ### Changed

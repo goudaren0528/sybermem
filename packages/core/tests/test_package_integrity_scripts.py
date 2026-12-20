@@ -253,6 +253,7 @@ def test_codex_stop_and_post_compact_hook_sources_exist() -> None:
     assert '"block"' in stop_source
     assert "/sybermem-record" in stop_source
     assert ".nudge-state.json" in stop_source
+    assert "record" in stop_source and "propose" in stop_source
     assert "PostCompact" in post_compact_source
     assert ".codex-compact-marker.json" in post_compact_source
     assert "additionalContext" not in post_compact_source

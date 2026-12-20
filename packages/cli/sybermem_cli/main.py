@@ -21,6 +21,7 @@ from sybermem_core.search import ProjectRootNotFoundError, WorkspaceIndexIncompa
 from sybermem_core.status import project_memory_stats, project_status
 from sybermem_core.resume import build_resume_checkpoint
 from sybermem_core.next_step_router import classify_record_intent, recommend_next_step
+from sybermem_core.record_proposal import propose_record
 from sybermem_core.digest_governance import build_digest_governance_report, latest_digest_summary
 from sybermem_core.norms import constitution, nominate_norm_candidates, norm_conflicts, scoped_norms
 from sybermem_core.portfolio import build_portfolio
@@ -400,6 +401,32 @@ def cmd_record_intent(args: argparse.Namespace) -> int:
         print(dump_json(bounded))
     else:
         print(bounded["classification"])
+    return 0
+
+
+def cmd_record_propose(args: argparse.Namespace) -> int:
+    root = resolve_project_root()
+    if root is None:
+        print("No SyberMem project root found.", file=sys.stderr)
+        return 1
+    proposal = propose_record(root)
+    if proposal is None:
+        if args.format == "json":
+            print(dump_json({"proposal": None, "reason": "No changed files or captured record intent."}))
+        else:
+            print("No record proposal.")
+        return 0
+    if args.format == "json":
+        print(dump_json(proposal))
+    else:
+        print(f"[{proposal['classification']}] {proposal['title']}")
+        print(f"- Conclusion: {proposal['key_conclusion']}")
+        print(f"- Topics: {', '.join(proposal['topics'])}")
+        if proposal["related_records"]:
+            print(f"- Related records: {', '.join(proposal['related_records'])}")
+        if proposal.get("recent_records"):
+            print(f"- Recent records: {', '.join(proposal['recent_records'])}")
+        print(f"- {proposal['reason']}")
     return 0
 
 
@@ -847,6 +874,10 @@ def main() -> int:
     record_intent.add_argument("--prompt", required=True)
     record_intent.add_argument("--format", choices=["text", "json"], default="text")
     record_intent.set_defaults(func=cmd_record_intent)
+
+    record_propose = record_sub.add_parser("propose")
+    record_propose.add_argument("--format", choices=["text", "json"], default="text")
+    record_propose.set_defaults(func=cmd_record_propose)
 
     uninstall = sub.add_parser("uninstall")
     uninstall.add_argument("--scope", choices=["project", "global"], required=True)

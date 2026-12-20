@@ -66,6 +66,12 @@ Text `sybermem search` output shows each hit's `key_conclusion` immediately afte
 the record title, then the source, authority, lifecycle and freshness metadata.
 JSON output is unchanged and retains the full record fields.
 
+`sybermem record propose --format json` creates a read-only draft from the
+current Git changes, captured record intent and recent authoritative records.
+It returns `write_authorized: false` and never writes Markdown or rebuilds the
+index. A host may surface this draft at a meaningful boundary; an explicit
+`/sybermem-record` request still authorizes the normal one-step fast path.
+
 See the [main repository](https://github.com/goudaren0528/sybermem) for
 installation and usage.
 
