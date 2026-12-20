@@ -157,9 +157,9 @@ def test_codex_stop_hook_blocks_once_for_record_worthy_change(tmp_path: Path) ->
 
     assert first.returncode == 0
     output = json.loads(first.stdout)
-    assert output["decision"] == "block"
-    assert "/sybermem-record" in output["reason"]
-    assert "INSTALL.md" not in output["reason"]
+    assert "decision" not in output
+    assert "/sybermem-record" in output["systemMessage"]
+    assert "INSTALL.md" not in output["systemMessage"]
 
     second = run_codex_hook(STOP_HOOK, payload, tmp_path, project)
     assert second.returncode == 0
@@ -184,8 +184,8 @@ def test_codex_stop_hook_surfaces_read_only_record_draft(tmp_path: Path) -> None
 
     assert result.returncode == 0
     output = json.loads(result.stdout)
-    assert "SyberMem draft (change)" in output["reason"]
-    assert "Invoke /sybermem-record to save this draft." in output["reason"]
+    assert "SyberMem draft (change)" in output["systemMessage"]
+    assert "Invoke /sybermem-record to save this draft." in output["systemMessage"]
     assert not list((project / ".sybermem" / "changes").glob("*.md"))
 
 
