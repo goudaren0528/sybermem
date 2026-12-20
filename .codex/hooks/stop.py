@@ -135,12 +135,9 @@ def _proposal_output(proposal: dict[str, JsonValue]) -> str:
     conclusion = str(proposal.get("key_conclusion") or "")
     topics = proposal.get("topics")
     topic_text = ", ".join(str(item) for item in topics) if isinstance(topics, list) else "project"
-    files = proposal.get("changed_files")
-    file_text = ", ".join(str(item) for item in files[:4]) if isinstance(files, list) else ""
-    file_suffix = f" Files: {file_text}." if file_text else ""
     return (
         f"SyberMem draft ({classification}) — {title}. "
-        f"Conclusion: {conclusion} Topics: {topic_text}.{file_suffix} "
+        f"Conclusion: {conclusion} Topics: {topic_text}. "
         "Invoke /sybermem-record to save this draft."
     )
 
