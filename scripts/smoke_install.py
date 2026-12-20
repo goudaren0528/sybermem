@@ -129,6 +129,18 @@ def check_hooks(project: Path, home: Path, env: dict[str, str], cli: Path, pytho
         if "请解释" in text or "unrelated travel itinerary" in text:
             raise RuntimeError("Raw prompt appeared in a journal")
     print("OK: independent setup and installed Codex/Claude handlers, including supersession and abstention")
+    (project / "INSTALL.md").write_text("New installation guidance.\n", encoding="utf-8")
+    proposal = json.loads(subprocess.check_output([cli, "record", "propose", "--format", "json"], cwd=nested, env=env))
+    if proposal.get("write_authorized") is not False or "INSTALL.md" not in proposal.get("changed_files", []):
+        raise RuntimeError("Installed CLI did not return a bounded read-only record proposal")
+    stop = [str(python), str(profile / "hooks/sybermem_stop.py")]
+    stop_output = json.loads(subprocess.check_output(stop, input=b'{"hookEventName":"Stop","stop_hook_active":false}', cwd=nested, env=env, timeout=12))
+    reason = stop_output.get("reason", "")
+    if "SyberMem draft" not in reason or "/sybermem-record" not in reason:
+        raise RuntimeError("Installed Codex Stop did not hand off a record draft")
+    if list((project / ".sybermem/changes").glob("*.md")):
+        raise RuntimeError("Read-only proposal unexpectedly created a durable record")
+    print("OK: installed CLI proposal and Codex Stop draft handoff remain read-only")
 
 
 if __name__ == "__main__":

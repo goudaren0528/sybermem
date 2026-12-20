@@ -75,6 +75,9 @@ def test_record_skill_preserves_create_path_safety_and_scope() -> None:
     assert "For the fast path, an explicit `/sybermem-record` request" in text
     assert "Keep the full path" in text
     assert "explicit request to review before writing" in text
+    assert "sybermem record propose --format json" in text
+    assert "write_authorized: false" in text
+    assert "That save request authorizes the ordinary fast path" in text
     assert "Return a compact receipt" in text
     assert "the user was routed to review/summary" in text
     assert "detect_record_intent.py --diagnose" in text

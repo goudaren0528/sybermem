@@ -89,6 +89,8 @@ Once this explicit create intent is clear, use the fast path for one unambiguous
 
 For the fast path, an explicit `/sybermem-record` request for one unambiguous record is the write authorization. Do not ask a second confirmation question: create the record, verify it, and return the receipt. Keep the full path and its existing checkpoints for high-stakes records, ambiguity, multiple plausible records, duplicate or conflict choices, relation overwrites, or an explicit request to review before writing.
 
+When a host surfaces a **draft** instead of a direct request, use `sybermem record propose --format json` to inspect the read-only candidate. It returns the suggested classification, title, `key_conclusion`, topics, changed files and related record IDs with `write_authorized: false`. Show the user a compact preview and wait for an explicit save request. That save request authorizes the ordinary fast path; do not ask again. A proposal is never a record, an INDEX update, or permission to write.
+
 1. **Determine record type** from current work context:
 
 | Signal | Type | Directory |

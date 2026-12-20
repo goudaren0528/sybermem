@@ -462,6 +462,8 @@ def check_codex_user_prompt_hook_install_wiring(root: Path) -> None:
         '"reason"',
         "/sybermem-record",
         ".nudge-state.json",
+        "record",
+        "propose",
     ]
     missing_stop = [fragment for fragment in required_stop_fragments if fragment not in stop_source_text]
     if missing_stop:

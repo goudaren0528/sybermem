@@ -167,6 +167,28 @@ def test_codex_stop_hook_blocks_once_for_record_worthy_change(tmp_path: Path) ->
     assert second.stderr == ""
 
 
+def test_codex_stop_hook_surfaces_read_only_record_draft(tmp_path: Path) -> None:
+    project = create_sybermem_project(tmp_path)
+    init_git_project(project)
+    (project / "INSTALL.md").write_text("new install notes\n", encoding="utf-8")
+    payload = json.dumps({"hookEventName": "Stop", "stop_hook_active": False})
+    launcher = tmp_path / ".claude" / "sybermem" / "cli" / "venv" / "bin" / "sybermem"
+    launcher.parent.mkdir(parents=True)
+    launcher.write_text(
+        "#!/bin/sh\nprintf '%s' '{\"write_authorized\": false, \"classification\": \"change\", \"title\": \"Update docs\", \"key_conclusion\": \"Preserve the installation rationale.\", \"topics\": [\"docs\"]}'\n",
+        encoding="utf-8",
+    )
+    launcher.chmod(0o700)
+
+    result = run_codex_hook(STOP_HOOK, payload, tmp_path, project)
+
+    assert result.returncode == 0
+    output = json.loads(result.stdout)
+    assert "SyberMem draft (change)" in output["reason"]
+    assert "Invoke /sybermem-record to save this draft." in output["reason"]
+    assert not list((project / ".sybermem" / "changes").glob("*.md"))
+
+
 def test_codex_post_compact_marks_reseed_without_emitting_context(tmp_path: Path) -> None:
     project = create_sybermem_project(tmp_path)
     payload = json.dumps({"hookEventName": "PostCompact", "trigger": "auto"})

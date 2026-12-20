@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 from typing import Final, TypeAlias, TypedDict
@@ -21,6 +22,38 @@ class StopOutput(TypedDict):
     decision: str
     reason: str
     systemMessage: str
+
+
+def _sybermem_command() -> list[str] | None:
+    home = Path.home()
+    installed = home / ".claude" / "sybermem" / "cli" / "venv" / ("Scripts/sybermem.exe" if sys.platform.startswith("win") else "bin/sybermem")
+    fixed = home / ".claude" / "sybermem" / "cli" / ("sybermem.cmd" if sys.platform.startswith("win") else "sybermem")
+    if installed.is_file():
+        return [str(installed)]
+    if fixed.is_file():
+        return [str(fixed)]
+    bare = shutil.which("sybermem")
+    return [bare] if bare else None
+
+
+def _proposal(root: Path) -> dict[str, JsonValue] | None:
+    command = _sybermem_command()
+    if command is None:
+        return None
+    try:
+        result = subprocess.run(
+            [*command, "record", "propose", "--format", "json"],
+            cwd=root,
+            text=True,
+            encoding="utf-8",
+            capture_output=True,
+            check=False,
+            timeout=5,
+        )
+        payload = json.loads(result.stdout) if result.returncode == 0 and result.stdout.strip() else None
+        return payload if isinstance(payload, dict) and payload.get("write_authorized") is False else None
+    except Exception:
+        return None
 
 
 def _project_root(start: Path | None = None) -> Path | None:
@@ -96,6 +129,19 @@ def _output(reason: str) -> StopOutput:
     }
 
 
+def _proposal_output(proposal: dict[str, JsonValue]) -> str:
+    classification = str(proposal.get("classification") or "change")
+    title = str(proposal.get("title") or "Untitled record")
+    conclusion = str(proposal.get("key_conclusion") or "")
+    topics = proposal.get("topics")
+    topic_text = ", ".join(str(item) for item in topics) if isinstance(topics, list) else "project"
+    return (
+        f"SyberMem draft ({classification}) — {title}. "
+        f"Conclusion: {conclusion} Topics: {topic_text}. "
+        "Invoke /sybermem-record to save this draft."
+    )
+
+
 def main() -> int:  # noqa: BROAD_EXCEPT_OK
     try:
         if not _is_stop(sys.stdin.read()):
@@ -119,6 +165,9 @@ def main() -> int:  # noqa: BROAD_EXCEPT_OK
             _save_state(root, {**state, "codex_stop_fingerprint": fingerprint})
             return 0
         _save_state(root, {**state, "codex_stop_fingerprint": fingerprint, "last_nudge_type": "record", "last_theme": "codex"})
+        proposal = _proposal(root)
+        if proposal:
+            reason = _proposal_output(proposal)
         sys.stdout.write(json.dumps(_output(reason), ensure_ascii=False))
     except Exception:
         return 0
