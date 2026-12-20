@@ -56,7 +56,7 @@ def write_routed_launcher(home: Path, outputs: dict[str, str], exit_code: int = 
         "import sys\n"
         f"outputs = {outputs!r}\n"
         "args = sys.argv[1:]\n"
-        "key = 'context session' if 'context' in args and 'session' in args else ''\n"
+        "key = ' '.join(args[:2])\n"
         "sys.stdout.write(outputs.get(key, ''))\n"
         f"raise SystemExit({exit_code})\n",
         encoding="utf-8",
@@ -138,6 +138,8 @@ def init_git_project(project: Path) -> None:
 
 def test_codex_stop_hook_outputs_nothing_when_already_active(tmp_path: Path) -> None:
     project = create_sybermem_project(tmp_path)
+    init_git_project(project)
+    (project / "INSTALL.md").write_text("new install notes\n", encoding="utf-8")
     payload = json.dumps({"hookEventName": "Stop", "stop_hook_active": True})
 
     result = run_codex_hook(STOP_HOOK, payload, tmp_path, project)
@@ -147,9 +149,10 @@ def test_codex_stop_hook_outputs_nothing_when_already_active(tmp_path: Path) -> 
     assert result.stderr == ""
 
 
-def test_codex_stop_hook_blocks_once_for_record_worthy_change(tmp_path: Path) -> None:
+def test_codex_stop_hook_notifies_once_without_continuation(tmp_path: Path) -> None:
     project = create_sybermem_project(tmp_path)
     init_git_project(project)
+    write_routed_launcher(tmp_path, {}, exit_code=1)
     (project / "INSTALL.md").write_text("new install notes\n", encoding="utf-8")
     payload = json.dumps({"hookEventName": "Stop", "stop_hook_active": False})
 
@@ -157,9 +160,10 @@ def test_codex_stop_hook_blocks_once_for_record_worthy_change(tmp_path: Path) ->
 
     assert first.returncode == 0
     output = json.loads(first.stdout)
-    assert output["decision"] == "block"
-    assert "/sybermem-record" in output["reason"]
-    assert "INSTALL.md" not in output["reason"]
+    assert set(output) == {"systemMessage"}
+    assert "manual" in output["systemMessage"]
+    assert "/sybermem-record" in output["systemMessage"]
+    assert "INSTALL.md" not in output["systemMessage"]
 
     second = run_codex_hook(STOP_HOOK, payload, tmp_path, project)
     assert second.returncode == 0
@@ -167,25 +171,34 @@ def test_codex_stop_hook_blocks_once_for_record_worthy_change(tmp_path: Path) ->
     assert second.stderr == ""
 
 
+def test_codex_stop_hook_stays_silent_for_one_minor_change(tmp_path: Path) -> None:
+    project = create_sybermem_project(tmp_path)
+    init_git_project(project)
+    (project / "minor.txt").touch()
+    result = run_codex_hook(STOP_HOOK, '{"hook_event_name":"Stop"}', tmp_path, project)
+    assert result.returncode == 0
+    assert result.stdout == result.stderr == ""
+
+
 def test_codex_stop_hook_surfaces_read_only_record_draft(tmp_path: Path) -> None:
     project = create_sybermem_project(tmp_path)
     init_git_project(project)
     (project / "INSTALL.md").write_text("new install notes\n", encoding="utf-8")
     payload = json.dumps({"hookEventName": "Stop", "stop_hook_active": False})
-    launcher = tmp_path / ".claude" / "sybermem" / "cli" / "venv" / "bin" / "sybermem"
-    launcher.parent.mkdir(parents=True)
-    launcher.write_text(
-        "#!/bin/sh\nprintf '%s' '{\"write_authorized\": false, \"classification\": \"change\", \"title\": \"Update docs\", \"key_conclusion\": \"Preserve the installation rationale.\", \"topics\": [\"docs\"]}'\n",
-        encoding="utf-8",
-    )
-    launcher.chmod(0o700)
+    draft = {"write_authorized": False, "classification": "change", "title": "Update docs",
+             "key_conclusion": "Preserve the installation rationale.", "topics": ["docs"],
+             "changed_files": ["INSTALL.md"]}
+    write_routed_launcher(tmp_path, {"record propose": json.dumps(draft)})
 
     result = run_codex_hook(STOP_HOOK, payload, tmp_path, project)
 
     assert result.returncode == 0
     output = json.loads(result.stdout)
-    assert "SyberMem draft (change)" in output["reason"]
-    assert "Invoke /sybermem-record to save this draft." in output["reason"]
+    assert set(output) == {"systemMessage"}
+    assert "SyberMem draft (change)" in output["systemMessage"]
+    assert draft["key_conclusion"] in output["systemMessage"]
+    assert "INSTALL.md" not in output["systemMessage"]
+    assert "Invoke /sybermem-record to save this draft." in output["systemMessage"]
     assert not list((project / ".sybermem" / "changes").glob("*.md"))
 
 

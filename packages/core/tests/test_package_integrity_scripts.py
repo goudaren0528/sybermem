@@ -249,8 +249,9 @@ def test_codex_stop_and_post_compact_hook_sources_exist() -> None:
     # When / Then: Stop can nudge once, while PostCompact only marks later re-seed
     assert "Stop" in stop_source
     assert "stop_hook_active" in stop_source
-    assert '"decision"' in stop_source
-    assert '"block"' in stop_source
+    assert '"systemMessage"' in stop_source
+    assert '"decision"' not in stop_source
+    assert '"block"' not in stop_source
     assert "/sybermem-record" in stop_source
     assert ".nudge-state.json" in stop_source
     assert "record" in stop_source and "propose" in stop_source

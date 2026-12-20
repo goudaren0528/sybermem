@@ -135,8 +135,10 @@ def check_hooks(project: Path, home: Path, env: dict[str, str], cli: Path, pytho
         raise RuntimeError("Installed CLI did not return a bounded read-only record proposal")
     stop = [str(python), str(profile / "hooks/sybermem_stop.py")]
     stop_output = json.loads(subprocess.check_output(stop, input=b'{"hookEventName":"Stop","stop_hook_active":false}', cwd=nested, env=env, timeout=12))
-    reason = stop_output.get("reason", "")
-    if "SyberMem draft" not in reason or "/sybermem-record" not in reason:
+    if set(stop_output) != {"systemMessage"}:
+        raise RuntimeError("Installed Codex Stop must emit only a notification")
+    message = stop_output["systemMessage"]
+    if "SyberMem draft" not in message or "/sybermem-record" not in message or "INSTALL.md" in message:
         raise RuntimeError("Installed Codex Stop did not hand off a record draft")
     if list((project / ".sybermem/changes").glob("*.md")):
         raise RuntimeError("Read-only proposal unexpectedly created a durable record")

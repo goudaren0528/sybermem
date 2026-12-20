@@ -457,9 +457,7 @@ def check_codex_user_prompt_hook_install_wiring(root: Path) -> None:
     required_stop_fragments = [
         "Stop",
         "stop_hook_active",
-        '"decision"',
-        '"block"',
-        '"reason"',
+        '"systemMessage"',
         "/sybermem-record",
         ".nudge-state.json",
         "record",

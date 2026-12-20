@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+## 0.18.1 - 2026-12-20
+
+### Fixed
+- Codex Stop notifications now use `systemMessage` without `decision: "block"`, so a reminder cannot create an automatic continuation prompt or interrupt normal session completion.
+
 ## 0.18.0 - 2026-12-20
 
 ### Added

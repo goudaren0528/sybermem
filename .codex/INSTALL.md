@@ -88,8 +88,9 @@ json` can quantify Codex recall/lane activity. `SessionEnd` best-effort records
 edit-alignment evidence by comparing injected record IDs with edited files via
 `related_files`; if evidence cannot be collected within the tight SessionEnd
 budget, it writes a no-evidence outcome or stays silent without blocking session
-close. `Stop` emits at most one bounded `$sybermem-record` continuation nudge per
-changed-file fingerprint and returns nothing when `stop_hook_active` is true.
+close. `Stop` emits at most one bounded record notification per changed-file
+fingerprint and returns nothing when `stop_hook_active` is true. The notification
+uses `systemMessage` and does not request a continuation.
 `PostCompact` writes only `.sybermem/.codex-compact-marker.json`; it does not
 inject direct compaction context.
 
@@ -183,7 +184,7 @@ through `hookSpecificOutput.additionalContext`; injected context starts with a
 SyberMem Codex marker and stays model-visible. `UserPromptSubmit` and
 `SessionStart` append bounded observability rows; `SessionEnd` is side-effect-only
 and can append best-effort edit-alignment outcomes. `Stop` can return a bounded
-continuation nudge, and `PostCompact` is side-effect-only.
+system notification, and `PostCompact` is side-effect-only.
 
 ## Repository verification
 
@@ -254,7 +255,7 @@ bounded classifier metadata. The Codex `UserPromptSubmit`, `SessionStart`, and
 `SessionEnd` hooks write only bounded metadata observability rows
 (`.recall-debug.jsonl`, `.memory-usage.jsonl`, `.recall-outcomes.jsonl`) and never
 raw prompt text. The Codex `Stop` hook can return one bounded `$sybermem-record`
-continuation nudge and uses both Codex `stop_hook_active` and a local fingerprint
+system notification and uses both Codex `stop_hook_active` and a local fingerprint
 to avoid loops. The Codex `PostCompact` hook writes a marker so the next
 compact-source `SessionStart` can re-seed ordinary session context; it does not
 inject direct compaction prompt context. All hook paths fail open.

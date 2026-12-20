@@ -19,8 +19,6 @@ JsonValue: TypeAlias = JsonScalar | list["JsonValue"] | dict[str, "JsonValue"]
 
 
 class StopOutput(TypedDict):
-    decision: str
-    reason: str
     systemMessage: str
 
 
@@ -122,11 +120,7 @@ def _reason(files: list[str]) -> str | None:
 
 
 def _output(reason: str) -> StopOutput:
-    return {
-        "decision": "block",
-        "reason": reason,
-        "systemMessage": "SyberMem Stop nudge requested a bounded follow-up.",
-    }
+    return {"systemMessage": reason}
 
 
 def _proposal_output(proposal: dict[str, JsonValue]) -> str:
