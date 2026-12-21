@@ -5,9 +5,9 @@ description: Use when refreshing installed SyberMem skills in an existing projec
 
 # sybermem-update Skill
 
-**Announce at start:** "I'm using the sybermem-update skill to refresh global skills and re-check this project."
+**Announce at start:** "I'm using the sybermem-update skill to update the global runtime."
 
-Refresh the installed SyberMem skills, then re-check the explicitly confirmed project with `sybermem project refresh --root "<confirmed-target>" --format json`. If the CLI is unusable, stop and offer separately authorized recovery.
+Update the selected global installation once. Use `sybermem project refresh --root "<confirmed-target>" --format json` only for initial setup, migration of legacy copies, or an explicit local change. If the CLI is unusable, stop and offer separately authorized recovery.
 
 ## Quick guide (for humans)
 
@@ -15,26 +15,22 @@ Refresh the installed SyberMem skills, then re-check the explicitly confirmed pr
 > `<HARD-GATE>`, `## When to Use`, and `## Flow` sections below are authoritative
 > and win on any conflict.
 
-**What it does:** one maintenance command — refreshes the globally installed
-SyberMem skills, then runs the project-local refresh through Core/CLI so this
-project picks up the newest managed-file behavior quickly and deterministically.
+**What it does:** updates global skills and the shared hook runtime without scanning or rewriting projects. Migrated checkouts use the new hook code on their next invocation.
 
 **When to run:** after upgrading SyberMem, or when the project still has stale
 managed files.
 
-**What you get:** up-to-date global skills plus a JSON-backed project re-check
-that creates, refreshes, or migrates only the local files that actually need to
-change (and says so explicitly when nothing needs changing). If the CLI path is
+**What you get:** updated global skills and runtime, plus a JSON-backed refresh for any requested local migration. If the CLI path is
 unhealthy, stop to inspect state and offer `/sybermem-init-project` in a new session
 as a recovery option.
 
 ## Core Invariant
 
-- **No behavior change is complete unless `/sybermem-update` can propagate it to the confirmed project through explicit-root CLI refresh and a verified report. If the CLI is unusable, stop and explain recovery; if the behavior needs no project-local file change, say so explicitly.**
+- **Distinguish a successful global update from a verified local migration. Verify local changes with an explicit-root CLI report; do not assume host delivery from either result.**
 
 <HARD-GATE>
-Do NOT declare the upgrade complete without running the managed-file propagation check.
-Do NOT skip the project-local follow-up after updating global skills: run explicit-root CLI refresh after scope confirmation, or report why setup is deferred.
+For a global-only request, stop after Step 1. Do not ask for a project or run a project refresh.
+For a project request, check `sybermem doctor --runtime --format json` in the intended checkout. If `runtime.hook_runtime.status` is `global`, skip local writes unless a specific migration is needed. A historical project stamp is not enough to require a refresh. For `partial` or `invalid`, inspect custom files or repair the global runtime first.
 Do NOT leave the old direct-hook command in `.claude/settings.json` when the launcher should have replaced it.
 </HARD-GATE>
 
@@ -45,6 +41,8 @@ Do NOT leave the old direct-hook command in `.claude/settings.json` when the lau
 - You want one maintenance command instead of updating globally and then running project init separately
 
 ## Directory Resolution
+
+These checks apply only to project-local work. Do not search for other repositories.
 
 Nested-project approval does not bypass CLI safety checks: `--root` rejects target
 or ancestor symlink/reparse points, a target inside an ancestor Git worktree unless
@@ -61,7 +59,7 @@ Normalize the user-confirmed target to an absolute path before running the comma
 show that normalized path and reconfirm if it differs from the intended scope.
 Compare returned `root` using that same normalized target. These checks do not prove
 model consumption. For a single-host update, use `python scripts/update.py --host codex`
-from a trusted checkout, substituting `claude`, `opencode`, `pi` or `gemini` as appropriate. Append
+from a trusted checkout, substituting `claude`, `opencode`, `pi`, `gemini`, `antigravity` or `deepseek` as appropriate. Append
 the same `--host` argument to project refresh once verified in `--help`. Do not
 install other hosts or repair Claude settings when Claude was not selected.
 
@@ -102,7 +100,7 @@ PowerShell and shell paths remain supported.
 
 The remote install path is also the update path for globally installed skills.
 
-### Step 2: Run CLI-first project refresh in the current project
+### Step 2: Run CLI-first project refresh only for local migrations
 
 After the global refresh completes, resolve a SyberMem CLI command and run project refresh. Before running SyberMem CLI commands, resolve a command variable first. On Windows `cmd.exe` or OpenCode, prefer `%USERPROFILE%\.claude\sybermem\cli\sybermem.cmd`; in Windows PowerShell prefer `$env:USERPROFILE\.claude\sybermem\cli\sybermem.cmd` and store the chosen command in `$SyberMemCli`; on Unix, prefer `$HOME/.claude/sybermem/cli/sybermem` and store the chosen command in `"$SYBERMEM_CLI"`. If the fixed launcher is unavailable, fall back to bare `sybermem`. Do not modify persistent PATH automatically. Command examples below use `$SyberMemCli` / `"$SYBERMEM_CLI"`.
 
@@ -195,11 +193,11 @@ Before declaring an upgrade complete, verify for the current project:
 
 If you catch yourself doing any of these, STOP:
 
-- Declaring the upgrade complete without running `sybermem project refresh --format json` or the documented fallback
-- Skipping the project-local follow-up step after updating global skills
+- Claiming a local migration without a verified explicit-root refresh
+- Skipping a requested migration of a legacy checkout
 - Running `/sybermem-init-project` even though CLI refresh succeeded with valid JSON
 - Leaving the old direct-hook command in `.claude/settings.json` when the launcher should have replaced it
-- Claiming a behavior change is shipped when project-local files have not been created or refreshed
+- Claiming project-local changes from a global update alone
 
 **All of these mean: stop, inspect state and reconfirm scope before recovery.**
 
@@ -207,7 +205,7 @@ If you catch yourself doing any of these, STOP:
 
 | Excuse | Reality |
 |--------|---------|
-| "Global skills updated, so the project is updated too" | Project-local files (hooks, settings.json, CLAUDE.md) don't update automatically. Run CLI refresh. |
+| "Run refresh in every checkout on every update" | Migrated launchers already use the shared runtime. Only local migrations require project refresh. |
 | "CLI refresh changed files, so I should also run init-project" | Changed files are a successful CLI outcome. Fall back only for missing/broken/non-JSON CLI failures. |
 | "I already ran update last week" | Skills may have been updated since then. Each update is idempotent and fast with the health check. |
 
@@ -215,7 +213,7 @@ If you catch yourself doing any of these, STOP:
 
 This skill is complete when:
 - global skills have been refreshed
-- explicit-root refresh succeeded with verified root/overall, or the failure/deferred recovery was honestly reported
+- for a requested migration, explicit-root refresh succeeded with verified root/overall, or the failure/deferred recovery was honestly reported
 - all managed files are classified, created, refreshed, or preserved as appropriate
 - the user has been told what was updated
 

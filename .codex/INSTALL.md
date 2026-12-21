@@ -147,7 +147,7 @@ Test-Path "$env:USERPROFILE\.agents\skills\sybermem-resume"
 Test-Path "$env:USERPROFILE\.agents\skills\sybermem-record"
 ```
 
-Then run `$sybermem-init-project` or `$sybermem-update` in a target project. A
+For initial setup or migration, run `$sybermem-init-project` or `$sybermem-update` in the target project. Migrated checkouts need no repeat refresh for runtime-only upgrades. A
 successful project setup creates or refreshes `.sybermem/` and removes any legacy
 SyberMem protocol block from `AGENTS.md`; a
 healthy `$sybermem-update` reports the `sybermem project refresh --format json`

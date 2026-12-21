@@ -326,6 +326,7 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     if runtime is not None:
         print("Runtime evidence (this CLI invocation only):")
         for title, key in (("CLI/core available", "installation"),
+                           ("Hook runtime", "hook_runtime"),
                            ("Project stamp", "project_stamp"),
                            ("Current host loaded", "host_loaded"),
                            ("Current turn context delivery", "current_turn_delivery")):

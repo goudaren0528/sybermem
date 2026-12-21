@@ -178,6 +178,16 @@ def read_project_version(root: Path) -> str:
     return ""
 
 
+def read_project_runtime(root: Path) -> str:
+    if "shared_release" not in globals():
+        return ""
+    try:
+        from sybermem_core.hook_runtime import hook_runtime_report
+        return hook_runtime_report(root)["status"]
+    except (ImportError, OSError, ValueError):
+        return ""
+
+
 def _parse_version(version: str) -> tuple[int, ...]:
     parts: list[int] = []
     for raw in version.strip().split("."):
@@ -203,7 +213,7 @@ def project_is_outdated(root: Path) -> dict:
     installed = read_installed_version()
     project = read_project_version(root)
     is_managed = (root / ".sybermem" / "project.yaml").is_file()
-    if not installed or not is_managed:
+    if not installed or not is_managed or read_project_runtime(root) == "global":
         return {"outdated": False, "installed": installed, "project": project}
     if not project:
         return {"outdated": True, "installed": installed, "project": project}

@@ -108,6 +108,7 @@ fi
 
 # OpenCode deployment is shared with Python and Windows entrypoints.
 python "$ADR_PATH"/scripts/opencode-install.py install --root "$ADR_PATH"
+python "$ADR_PATH/scripts/global-runtime.py" --root "$ADR_PATH" --home "$HOME"
 
 echo ""
 echo "=== 安装完成 ==="
@@ -139,8 +140,7 @@ echo ""
 echo "下一步：进入你的项目目录后执行 /sybermem-update"
 echo "如果你只想初始化或刷新当前项目，可执行 /sybermem-init-project"
 echo ""
-echo "注意：更新全局 Skills 不会自动刷新项目里的受管文件；请在项目内运行 /sybermem-update 或 /sybermem-init-project（会移除旧版遗留的 AGENTS.md / CLAUDE.md 协议块）"
-echo "注意：全局 Claude hook runtime 已部署；当前项目 settings 未迁移。请在项目内执行 sybermem project refresh；宿主行为未验收。"
+echo "全局运行时已部署，项目设置未迁移。新项目或旧版项目只需执行一次 sybermem project refresh；已迁移项目自动使用新版钩子。宿主行为未验收。"
 
 if [ -d "$LEGACY_LOCAL_SKILLS/sybermem-init-project" ] || [ -d "$LEGACY_LOCAL_SKILLS/sybermem-record" ] || [ -d "$LEGACY_LOCAL_SKILLS/sybermem-summary" ] || [ -d "$LEGACY_LOCAL_SKILLS/sybermem-update" ]; then
     echo ""

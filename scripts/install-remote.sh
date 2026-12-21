@@ -120,6 +120,7 @@ fi
 
 # OpenCode deployment is shared with Python and Windows entrypoints.
 python "$TMPDIR/$ARCHIVE_PREFIX"/scripts/opencode-install.py install --root "$TMPDIR/$ARCHIVE_PREFIX"
+python "$TMPDIR/$ARCHIVE_PREFIX/scripts/global-runtime.py" --root "$TMPDIR/$ARCHIVE_PREFIX" --home "$HOME"
 
 echo ""
 echo "=== Installation Complete ==="
@@ -151,5 +152,4 @@ echo ""
 echo "Next: open your project and run /sybermem-update"
 echo "If you only want the local project refresh check, run /sybermem-init-project"
 echo ""
-echo "Note: updating global skills does not automatically refresh project managed files; run /sybermem-update in the project (it removes legacy AGENTS.md / CLAUDE.md protocol blocks)"
-echo "Global Claude hook runtime deployed; project settings NOT migrated. Run sybermem project refresh inside each project. Host behavior is unverified."
+echo "Global Claude hook runtime deployed; project settings NOT migrated. Run sybermem project refresh once for new or legacy checkouts. Migrated projects follow global hook updates. Host behavior is unverified."

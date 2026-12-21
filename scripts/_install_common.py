@@ -162,7 +162,7 @@ def _install_antigravity(root: Path, home: Path) -> None:
         raise RuntimeError("agy did not create a readable SyberMem plugin") from exc
     if installed.get("name") != ANTIGRAVITY_PLUGIN_NAME:
         raise RuntimeError("agy installed an unexpected plugin")
-    print("  [Antigravity] Installed converted SyberMem plugin. Restart agy, then use /skills or /sybermem:recall.")
+    print("  [Antigravity] Installed converted SyberMem plugin. Restart agy and use the recall skill. Automatic recall is not verified.")
 
 
 def _install_pi(root: Path, home: Path, remover: Path) -> None:
@@ -290,9 +290,12 @@ def install_from_checkout(root: Path, opencode_major: str | None = None, *, host
         _install_gemini(root, home, remover)
     if host == "antigravity":
         _install_antigravity(root, home)
+    subprocess.run([sys.executable, str(root / "scripts" / "global-runtime.py"),
+                    "--root", str(root), "--home", str(home)], check=True)
     runtime_label = "Global runtime deployed" if host in {"pi", "gemini", "antigravity", "deepseek"} else "Global hook runtime deployed"
     print(f"  [SyberMem] {runtime_label}; project settings NOT migrated. "
-          "Run `sybermem project refresh` inside each project. Host acceptance remains unverified.")
+          "New or legacy projects: run `sybermem project refresh` once. Migrated projects follow global hook updates. "
+          "Host acceptance remains unverified.")
     if host != "all":
         print(f'  Selected host: {host}. In the confirmed project root: sybermem project refresh --host {host} --root "." --format json')
 

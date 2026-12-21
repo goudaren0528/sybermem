@@ -77,6 +77,37 @@ def test_version_report_current_project_not_outdated(tmp_path: Path) -> None:
     assert report["recommendation"] == ""
 
 
+def test_shared_stamp_does_not_prove_a_local_binding(tmp_path: Path) -> None:
+    (tmp_path / ".sybermem").mkdir()
+    (tmp_path / ".sybermem/project.yaml").write_text(
+        "project_id: fixture\nsybermem_version: 0.0.1\nsybermem_runtime: global\n", encoding="utf-8"
+    )
+    assert version_report(tmp_path)["outdated"] is True
+
+
+def test_runtime_needs_real_project_launchers_and_a_release(tmp_path: Path, monkeypatch) -> None:
+    import runpy
+    from sybermem_core import hook_runtime
+
+    checkout = Path(__file__).resolve().parents[3]
+    project = tmp_path / "project"
+    home = tmp_path / "home"
+    for key in ("HOME", "USERPROFILE"):
+        monkeypatch.setenv(key, str(home))
+    (project / ".sybermem").mkdir(parents=True)
+    (project / ".sybermem/project.yaml").write_text("sybermem_version: 0.0.1\n", encoding="utf-8")
+    release = runpy.run_path(str(checkout / "scripts/global-runtime.py"))["install_release"](checkout, home)
+    assert version_report(project)["outdated"] is True
+    refresh_project(project, host="codex")
+    monkeypatch.setattr("sybermem_core.doctor.get_installed_version", lambda: "9.0.0")
+    report = version_report(project)
+    assert not report["outdated"]
+    assert runtime_report(project, report)["hook_runtime"]["status"] == "global"
+    (release / "runtime.json").write_text("[]", encoding="utf-8")
+    assert hook_runtime.hook_runtime_report(project)["status"] == "invalid"
+    assert version_report(project)["outdated"] is True
+
+
 def test_version_report_no_root_reports_installed_only() -> None:
     report = version_report(None)
     assert report["installed"] == get_installed_version()

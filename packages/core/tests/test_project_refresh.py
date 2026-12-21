@@ -153,6 +153,75 @@ def test_refresh_project_creates_missing_managed_file_from_template(tmp_path: Pa
     assert "create .sybermem/hooks/user_prompt.py from template" in report["actions_applied"]
 
 
+@pytest.mark.parametrize("host", ["claude", "codex", "opencode", "pi", "gemini", "antigravity", "deepseek"])
+def test_shared_launchers_and_project_health(tmp_path: Path, monkeypatch, host: str) -> None:
+    import runpy
+    from sybermem_core import hook_runtime
+
+    checkout = Path(__file__).resolve().parents[3]
+    templates = checkout / "packages/claude-skills/sybermem-init-project/project-files"
+    home = tmp_path / "home"
+    for key in ("HOME", "USERPROFILE"):
+        monkeypatch.setenv(key, str(home))
+    install = runpy.run_path(str(checkout / "scripts/global-runtime.py"))["install_release"]
+    release = install(checkout, home)
+    project = tmp_path / "project"
+    project.mkdir()
+    init_git_project(project)
+    report = refresh_project(project, (templates,), host=host)
+    assert report["hook_runtime"]["status"] == "global"
+    assert report["overall"] == "updated"
+    assert (project / ".claude/settings.json").exists() == (host == "claude")
+    assert refresh_project(project, (templates,), host=host)["overall"] == "fresh"
+    hooks = project / hook_runtime.HOOKS
+    assert all(hook_runtime.is_launcher(hooks / name) for name in hook_runtime.HOOK_NAMES)
+    health = hooks / "check_project_health.py"
+    if host != "claude":
+        result = subprocess.check_output([sys.executable, "-I", "-S", health, "--host", host], cwd=project)
+        assert json.loads(result)["overall"] == "fresh"
+    assert (release / hook_runtime.HOOKS / health.name).read_bytes() == (templates / hook_runtime.HOOKS / health.name).read_bytes()
+    if host == "claude":
+        settings = project / ".claude/settings.json"
+        before = settings.read_bytes()
+        refresh_project(project, (templates,), host="codex")
+        assert settings.read_bytes() == before
+
+
+def test_migration_preserves_custom_files_and_removes_only_launchers(tmp_path, monkeypatch):
+    import runpy
+    from sybermem_core import hook_runtime
+
+    checkout = Path(__file__).resolve().parents[3]
+    templates = checkout / "packages/claude-skills/sybermem-init-project/project-files"
+    home = tmp_path / "home"
+    for key in ("HOME", "USERPROFILE"):
+        monkeypatch.setenv(key, str(home))
+    project = tmp_path / "project"
+    refresh_project(project, (templates,), host="codex")
+    hooks = project / hook_runtime.HOOKS
+    original = (hooks / "user_prompt.py").read_bytes()
+    custom = hooks / "record_change_on_stop.py"
+    custom.write_text("print('my hook')\n", encoding="utf-8")
+    record = project / ".sybermem/decisions/choice.md"
+    record.parent.mkdir(exist_ok=True)
+    record.write_text("Keep this decision.", encoding="utf-8")
+    settings = project / ".claude/settings.json"
+    settings.parent.mkdir()
+    settings.write_bytes(b'{"env":{"OTHER":"keep"}}')
+    runpy.run_path(str(checkout / "scripts/global-runtime.py"))["install_release"](checkout, home)
+    report = refresh_project(project, (templates,), host="codex")
+    assert report["hook_runtime"]["status"] == "partial"
+    assert ".sybermem/hooks/record_change_on_stop.py" in report["preserved_custom"]
+    assert (hooks / "user_prompt.py.bak").read_bytes() == original
+    assert hook_runtime.is_launcher(hooks / "user_prompt.py")
+    assert settings.read_bytes() == b'{"env":{"OTHER":"keep"}}'
+    deactivate_project_sybermem(project)
+    assert not (hooks / "user_prompt.py").exists()
+    assert custom.read_text() == "print('my hook')\n"
+    assert record.read_text() == "Keep this decision."
+    assert (hooks / "user_prompt.py.bak").read_bytes() == original
+
+
 def test_refresh_project_backs_up_and_replaces_stale_managed_file(tmp_path: Path) -> None:
     # Given: a stale SyberMem-managed hook already exists
     template_root = tmp_path / "templates"

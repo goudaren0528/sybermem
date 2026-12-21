@@ -76,7 +76,7 @@ sybermem version
 2. 用下表的初始化技能确认写入目录，或在目标项目根目录执行 `sybermem project refresh --host codex --root "." --format json`。它会创建 `.sybermem/` 并按需更新 `.gitignore`。指定 `codex`、`opencode` 或 `pi` 不会改写 `.claude/settings.json`。
 3. 用记录技能保存上面的示例决策，再执行 `sybermem search "商品缓存"`。看到带 ID 的决策后，打开 Markdown 核对原因。
 
-**从旧版升级：** 先更新所用宿主，再对已有项目执行同一条刷新命令。多个客户端共用一个项目时，单独执行一次 `--host claude` 的项目刷新来接入 Claude Code。新克隆的项目会从已有记录重建缺失的本机索引。
+**从旧版升级：** 先更新所用宿主，再对每个旧项目执行一次上述刷新命令，把受管钩子副本换成启动器。此后只需全局更新，下次调用即生效，不会改写项目文件。新克隆、设置或模板迁移仍需刷新；接入 Claude Code 时指定 `--host claude`。可用 `sybermem doctor --runtime` 查看本机接入状态。
 
 ## 宿主支持
 
@@ -97,7 +97,7 @@ sybermem version
 - **OpenCode**：按技能名请求调用。自动召回需要与宿主版本匹配的插件。重启后检查加载状态，再用已知记录验证。见 [OpenCode 指南](.opencode/INSTALL.md)。
 - **Pi**：已在 1.9.1 验证 13 个技能发现和 `/sybermem-recall` 只读查询。当前不自动注入提示；用 `/sybermem-recall <问题>` 主动检索。扩展和专用技能位于 `~/.pi/agent/`，不会安装 Codex 或 Claude 配置。
 - **Gemini CLI**：已在 0.74.0 验证扩展校验、安装和 13 个技能发现。扩展位于 `~/.gemini/extensions/sybermem`；用 `/skills list` 查看，或 `/sybermem:recall <问题>` 主动检索。`BeforeAgent` 自动召回默认关闭，设置 `SYBERMEM_GEMINI_AUTO_RECALL=1` 后启用。若同时使用 Codex，`~/.agents/skills/sybermem-*` 可能优先于扩展副本，安装器会给出提示。
-- **Antigravity**：已在 `agy` 1.5.29 验证 `--host antigravity`。安装器调用 `agy plugin install` 转换现有 Gemini 扩展，生成 14 个技能（13 个 SyberMem 技能加 `recall`）和 Hook。扩展位于 `~/.gemini/config/plugins/sybermem`，不修改其他宿主配置。默认关闭自动召回；使用 `SYBERMEM_GEMINI_AUTO_RECALL=1` 开启。
+- **Antigravity CLI**：`--host antigravity` 将 Gemini 扩展转换为 14 个技能（含 `recall`），安装到 `~/.gemini/config/plugins/sybermem`。`agy` 1.6.1 会忽略 Gemini 的 `BeforeAgent` 事件，请主动调用 `recall`。桌面客户端的实际投递尚未验证。
 - **DeepSeek Harness**：`--host deepseek` 将 13 个技能安装到 `~/.dsh/skills`。DeepSeek 的本地 skill provider 会自动发现该目录，且其优先级高于 Codex 的 `~/.agents/skills`。当前未安装 DeepSeek CLI，未做真实运行时或模型回复验证。
 
 ## 常用操作

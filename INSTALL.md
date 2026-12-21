@@ -2,7 +2,7 @@
 
 ## Install one client from a checkout
 
-From the SyberMem checkout, run `python scripts/update.py --host codex`, replacing `codex` with `claude` or `opencode` as needed. This works for first installation and upgrades. Omitting `--host` or using `all` installs all clients. The shell and PowerShell installers below also target all clients. All paths share the existing CLI runtime directory under `~/.claude/sybermem`; this does not require Claude Code to be installed.
+From the SyberMem checkout, run `python scripts/update.py --host codex`, replacing `codex` with the desired host. This works for first installation and upgrades. The default `all` targets Claude Code, Codex and OpenCode; select `pi`, `gemini`, `antigravity` or `deepseek` explicitly for their integrations. All share the CLI and hook runtime under `~/.claude/sybermem` without requiring Claude Code.
 
 In the target Git repository, confirm the project root and run `sybermem project refresh --host codex --root "." --format json`. Use the same client name as for installation. `--host claude` requires a compatible Claude Code installation, writes four managed handlers using `type: command` with `args`, and migrates earlier `exec` entries. Explicit `codex` and `opencode` skip Claude configuration. Without `--host`, refresh detects Claude automatically. For a shared project, refresh with `--host claude` to enable Claude hooks as well.
 
@@ -10,16 +10,16 @@ After an upgrade, open a new session. Check Claude settings with `claude doctor`
 
 ## Upgrading existing projects
 
-Refreshing the global install alone does not automatically refresh project-local hooks, templates, or managed settings patches. After every global install or update, open each target project and run `/sybermem-update`.
+Global installers never scan or edit repositories. Run `sybermem project refresh --host codex --root "." --format json` once per new or legacy checkout, substituting the actual host. The command installs portable launchers under `.sybermem/hooks/`. Confirm `hook_runtime.status` is `global` with `sybermem doctor --runtime --format json` in that checkout. No shared YAML flag can prove a machine-local installation.
 
-That matters for resume and search behavior too. A global refresh makes the latest skills and runtime available to the user, but existing projects still need `/sybermem-update` when you want refreshed managed instructions, hook files, templates, or settings surgery inside the project.
+After migration, updating the selected host once updates the shared hook runtime for every migrated project on this machine. Restart the host to reload its own skills or plugin. Records, settings, templates and instructions stay local. Use explicit project refresh for local changes, fresh clones, or new host wiring. With no global runtime, legacy installations can still copy the templates.
 
-Installers write the installed version to `~/.claude/sybermem/VERSION`, and `sybermem project refresh` stamps `sybermem_version` into each project's `.sybermem/project.yaml`. When a project trails the installed SyberMem, session-start surfaces a throttled, fail-open `⭐ run /sybermem-update` nudge (OpenCode `session.created` toast; Claude/Codex `SessionStart` additionalContext). Run `sybermem doctor` to see installed vs project version on demand. Unknown/empty versions never nag.
+The CLI version and the last project refresh stamp (`sybermem_version`) are separate. A working global binding does not require refreshing an older stamp. Installers stage hook releases under `~/.claude/sybermem/releases/` and switch `current` only after verification. Reinstall the previous trusted release to roll back. If the runtime disappears, hooks exit silently; repair the global install first.
 
 If the project is not initialized yet, run `/sybermem-init-project`. If the project already exists, the safe order is:
 
 1. global install or global refresh
-2. `/sybermem-update` inside the target project
+2. explicit project refresh for legacy copies or a requested local migration only
 3. `/sybermem-init-project` only when initialization is still missing
 
 If the same source records have already been compressed into an existing digest, `/sybermem-digest` must point to the existing digest instead of creating a duplicate.
@@ -169,10 +169,9 @@ python scripts/update.py --host antigravity
 ```
 
 The plugin is installed at `~/.gemini/config/plugins/sybermem` with 14 skills
-(13 SyberMem skills plus the converted `recall` command) and the opt-in
-`BeforeAgent` hook. Restart `agy` and inspect the plugin/skills list. Use the
-`recall` skill or `/sybermem:recall`; automatic recall remains off unless
-`SYBERMEM_GEMINI_AUTO_RECALL=1` is set.
+(13 SyberMem skills plus the converted `recall` command). Restart `agy` and
+use the `recall` skill. The `agy` 1.6.1 validator reports that Gemini's
+`BeforeAgent` event is ignored; the Gemini opt-in does not enable it here.
 
 From a project root:
 
@@ -233,7 +232,7 @@ Re-run the one-liner install command. This is a real global runtime refresh, not
 
 This includes `/sybermem-habit` and `sybermem habit add/list/search/pause/delete/remind/inject`. Habit data stays in user-level storage and is not copied into existing project records by `/sybermem-update`.
 
-After the global refresh, open the target project and run `/sybermem-update`.
+Only legacy projects and explicit local migrations need a project refresh.
 That project-local step repairs missing or stale managed hook files, templates, and instruction blocks, and patches only recognized SyberMem-managed settings entries when `.claude/settings.json` is otherwise custom.
 
 ### Clone-based update
@@ -253,12 +252,12 @@ cd sybermem; git pull; .\scripts\update.ps1
 cd sybermem && git pull && python scripts/update.py
 ```
 
-After the script finishes, open the target project and run `/sybermem-update`.
+For a legacy checkout or a local migration, follow up with an explicit project refresh.
 That follow-up is where project-local hook files, templates, and settings entries are created or refreshed, the `.gitignore` SyberMem block is added (git projects), the `sybermem_version` stamp is updated, and any legacy `CLAUDE.md` / `AGENTS.md` protocol block is removed (migration).
 
 That same project-local refresh is also how older Claude projects pick up updated guidance and managed prompt hooks, including `/sybermem-resume` routing, read-only recall, and User Habit Memory reminders.
 
-For CLI availability fixes, OpenCode plugin fixes, Codex hook fixes, or skill instruction fixes, use the same propagation path: re-run the global installer/updater to refresh the runtime, fixed launcher, OpenCode plugin, Codex hook, and user-level skills; then run `/sybermem-update` inside each existing project so project-local instructions and managed files are refreshed.
+For CLI, plugin, hook implementation or skill fixes, update the corresponding global installation. A migrated checkout does not need another refresh for these changes.
 
 For uninstall routing fixes, the global installer/updater is sufficient to refresh the CLI and `/sybermem-uninstall` skill. Existing project histories remain in `.sybermem/`; project-level deactivation is `sybermem uninstall --scope project`, and machine-level removal is `sybermem uninstall --scope global --yes`.
 
@@ -276,7 +275,7 @@ When phase analysis is available, `/sybermem-summary` is no longer just a weekly
 
 Resume output should surface current phase, recent progress, risks, next action, confidence, freshness, and reason. It is read-only and must never auto-run the suggested action.
 
-For existing projects, the global refresh is only half of the rollout. If a behavior change depends on project-local managed files, you must run `/sybermem-update` in that project so the managed files can be created or refreshed safely.
+Only a change that depends on project-local managed files requires another project refresh.
 
 For existing projects, `/sybermem-update` now performs a Stop hook command migration to the global launcher path. This is the repair step that fixes file-not-found hook failures when Claude is working from a subdirectory.
 

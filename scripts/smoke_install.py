@@ -72,11 +72,15 @@ def check_hooks(project: Path, home: Path, env: dict[str, str], cli: Path, pytho
     subprocess.run([sys.executable, ROOT / "scripts/_install_common.py", "codex-hooks"], cwd=project, env=env, check=True)
     subprocess.run([sys.executable, ROOT / "scripts/claude-runtime-deploy.py", "--root", ROOT, "--home", home],
                    cwd=project, env=env, check=True)
+    subprocess.run([sys.executable, ROOT / "scripts/global-runtime.py", "--root", ROOT, "--home", home],
+                   cwd=project, env=env, check=True)
     template = "sybermem-init-project"
     shutil.copytree(ROOT / "packages/claude-skills" / template, home / ".agents/skills" / template)
     command = [cli, "project", "refresh", "--host", "codex", "--root", project, "--format", "json"]
     for expected in ("updated", "fresh"):
         report = json.loads(subprocess.check_output(command, cwd=project, env=env))
+        if report["hook_runtime"]["status"] != "global":
+            raise RuntimeError("Project launchers did not bind the global hook runtime")
         if report["overall"] != expected or (project / ".claude/settings.json").exists():
             raise RuntimeError("Unexpected host-specific project refresh result")
     subprocess.run([cli, "project", "index", "check"], cwd=project, env=env, check=True)
