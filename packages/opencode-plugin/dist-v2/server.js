@@ -1246,8 +1246,8 @@ async function flushRecallOutcome($, root, activity, sessionID, timestamp = new 
 }
 
 // packages/opencode-plugin/src/habit_intent.ts
-var NO_CAPTURE = { captured: false, habitType: "", suggestedScope: "" };
-var DURABLE_PREFERENCE_RE = /(\b(always\s+(?:prefer|use|reply|respond|run|keep|write|ask|show|include|avoid)|usually\s+(?:i\s+)?(?:prefer|use|want|ask|run|keep|write)|(?:please\s+)?remember\s+(?:that\s+)?(?:i\s+)?(?:prefer|want|usually|always)|i\s+prefer\b|i\s+usually\b|by\s+default\b|make\s+this\s+the\s+default\b|from\s+now\s+on\b)|\u4EE5\u540E(?:\u90FD|\u8BF7|\u8BB0\u5F97|\u9ED8\u8BA4|\u4E00\u5F8B)?|\u8BF7\u8BB0\u4F4F|\u5E2E\u6211\u8BB0\u4F4F|\u8BB0\u4F4F\u6211|\u6211(?:\u4E60\u60EF|\u504F\u597D)|\u6211\u5E0C\u671B(?:\u4EE5\u540E|\u6BCF\u6B21|\u9ED8\u8BA4|\u4E00\u5F8B|\u603B\u662F)|\u6BCF\u6B21\u90FD|\u9ED8\u8BA4(?:\u7528|\u5148|\u90FD)|\u4E00\u5F8B(?:\u7528|\u5148|\u90FD)?|\u603B\u662F(?:\u7528|\u5148|\u90FD)?)/i;
+var NO_CAPTURE = { captured: false, habitType: "", suggestedScope: "", suggestedDestination: "" };
+var DURABLE_PREFERENCE_RE = /(\b(always\s+(?:prefer|use|reply|respond|run|keep|write|ask|show|include|avoid)|usually\s+(?:i\s+)?(?:prefer|use|want|ask|run|keep|write)|(?:please\s+)?remember\s+(?:that\s+)?(?:i\s+)?(?:prefer|want|usually|always)|i\s+prefer\b|i\s+usually\b|by\s+default\b|make\s+this\s+the\s+default\b|from\s+now\s+on\b)|\u4EE5\u540E(?:\u90FD|\u8BF7|\u8BB0\u5F97|\u9ED8\u8BA4|\u4E00\u5F8B)?|\u8BF7\u8BB0\u4F4F|\u5E2E\u6211\u8BB0\u4F4F|\u8BB0\u4F4F\u6211|\u6211(?:\u4E60\u60EF|\u504F\u597D)|\u6211\u5728.{0,30}(?:\u91CC|\u4E2D)?(?:\u4E60\u60EF|\u504F\u597D|\u559C\u6B22|\u5E0C\u671B)|\u6211\u5E0C\u671B(?:\u4EE5\u540E|\u6BCF\u6B21|\u9ED8\u8BA4|\u4E00\u5F8B|\u603B\u662F)|\u6BCF\u6B21\u90FD|\u9ED8\u8BA4(?:\u7528|\u5148|\u90FD)|\u4E00\u5F8B(?:\u7528|\u5148|\u90FD)?|\u603B\u662F(?:\u7528|\u5148|\u90FD)?)/i;
 var NOISY_HABIT_DISCUSSION_RE = /(why|debug|investigate|research|review|analy[sz]e|improve|design|logic|classifier|candidate|capture|\u4E3A\u4EC0\u4E48|\u600E\u4E48|\u8C03\u7814|\u7814\u7A76|\u8BC4\u5BA1|\u5BA1\u67E5|\u6539\u8FDB|\u8BBE\u8BA1|\u903B\u8F91|\u5019\u9009|\u6355\u83B7|\u547D\u4E2D).{0,80}(habit|preference|memory|norm|\u4E60\u60EF|\u504F\u597D|\u8BB0\u5FC6|\u89C4\u8303|\u7EA6\u5B9A)|(habit|preference|memory|norm|\u4E60\u60EF|\u504F\u597D|\u8BB0\u5FC6|\u89C4\u8303|\u7EA6\u5B9A).{0,80}(why|debug|investigate|research|review|analy[sz]e|improve|design|logic|classifier|candidate|capture|\u4E3A\u4EC0\u4E48|\u600E\u4E48|\u8C03\u7814|\u7814\u7A76|\u8BC4\u5BA1|\u5BA1\u67E5|\u6539\u8FDB|\u8BBE\u8BA1|\u903B\u8F91|\u5019\u9009|\u6355\u83B7|\u547D\u4E2D)/i;
 var AGENT_PROMPT_PREFIX_RE = /^\s*(?:TASK|CONTEXT|AXIS|EXPECTED OUTCOME|MUST DO|MUST NOT DO|REQUEST):/i;
 var ONE_OFF_WORK_RE = /(fix|repair|update|submit|publish|release|commit|create\s+pr|\u4FEE\u590D|\u66F4\u65B0|\u63D0\u4EA4|\u53D1\u5E03|\u4E0A\u7EBF).{0,80}(pr|readme|docs?|todo|ui|bug|\u6587\u6863|\u5F85\u529E|\u89C4\u8303|\u7EA6\u5B9A|\u9879\u76EE|\u4E0B\u62C9|\u6309\u94AE)/i;
@@ -1255,7 +1255,7 @@ var ANALYSIS_OR_NORM_REQUEST_RE = /(\u5206\u6790|\u603B\u7ED3|\u901A\u7528|\u7EC
 var PROJECT_CONVENTION_RE = /(\b(?:dev|main|branch(?:es)?|diff|pull request|pr)\b|\u9879\u76EE|\u4ED3\u5E93|\u4EE3\u7801\u5E93|\u5206\u652F|\u89C4\u8303|\u7EA6\u5B9A).{0,100}(\b(?:dev|main|branch(?:es)?|diff|pull request|pr)\b|\u9879\u76EE|\u4ED3\u5E93|\u4EE3\u7801\u5E93|\u5206\u652F|\u89C4\u8303|\u7EA6\u5B9A)|\b(?:dev|main)\b.{0,100}\b(?:dev|main)\b|(?:this\s+(?:project|repo|repository|codebase)|\u672C\u9879\u76EE|\u8FD9\u4E2A\u9879\u76EE|\u672C\u4ED3\u5E93|\u8FD9\u4E2A\u4ED3\u5E93|\u8BE5\u9879\u76EE|\u8BE5\u4ED3\u5E93).{0,100}(?:always|usually|prefer|remember|\u4EE5\u540E|\u6BCF\u6B21|\u603B\u662F|\u9ED8\u8BA4|\u89C4\u8303|\u7EA6\u5B9A|pr|branch|commit)/i;
 var INFORMATION_SEEKING_OR_COMPLAINT_RE = /(?:\u6709\u6CA1\u6709|\u662F\u5426(?:\u53EF\u4EE5|\u8981)|\u600E\u4E48(?:\u529E|\u505A|\u66F4\u65B0)|\u4E3A\u4EC0\u4E48|\u6709\u901A\u7528\u7684|\u4E0D\u8FFD\u6C42|\u592A\u9EBB\u70E6|\u9EBB\u70E6).{0,100}(?:\u65B9\u5F0F|\u529E\u6CD5|\u66F4\u65B0|\u89C4\u8303|\u7EA6\u5B9A|\u8FD9\u6837|\u90A3\u6837|\u600E\u4E48)|(?:\u4EE5\u540E|\u6BCF\u6B21).{0,100}(?:\u6709\u6CA1\u6709\u901A\u7528\u7684|\u592A\u9EBB\u70E6|\u9EBB\u70E6\u8FD9\u6837)/i;
 var POLITE_PREFERENCE_QUESTION_RE = /(?:\u53EF\u4EE5\u5417|\u597D\u5417|\u884C\u5417|\u597D\u4E0D\u597D)[\s\uFF1F\uFF01!?\u3002]*$/i;
-var EXPLICIT_PERSONAL_PREFERENCE_RE = /(?:\u6211(?:\u4E60\u60EF|\u504F\u597D|\u559C\u6B22|\u5E0C\u671B)|\u8BF7\u8BB0\u4F4F\u6211|\u5E2E\u6211\u8BB0\u4F4F|remember that i|please remember that i|always prefer|i prefer|i usually)/i;
+var EXPLICIT_PERSONAL_PREFERENCE_RE = /(?:\u6211(?:\u4E60\u60EF|\u504F\u597D|\u559C\u6B22|\u5E0C\u671B)|\u6211\u5728.{0,30}(?:\u91CC|\u4E2D)?(?:\u4E60\u60EF|\u504F\u597D|\u559C\u6B22|\u5E0C\u671B)|\u8BF7\u8BB0\u4F4F\u6211|\u5E2E\u6211\u8BB0\u4F4F|remember that i|please remember that i|always prefer|i prefer|i usually)/i;
 var SINGLE_PROJECT_SCOPE_RE = /(?:this\s+(?:project|repo|repository|codebase)|in\s+this\s+repo|\u672C\u9879\u76EE|\u8FD9\u4E2A\u9879\u76EE|\u672C\u4ED3\u5E93|\u8FD9\u4E2A\u4ED3\u5E93|\u8BE5\u9879\u76EE|\u8BE5\u4ED3\u5E93|\u8FD9\u4E2A\u4EE3\u7801\u5E93)/i;
 function looksLikeHabitIntent(text) {
   return DURABLE_PREFERENCE_RE.test(text) && !isNoisyHabitCandidate(text);
@@ -1264,6 +1264,9 @@ function isNoisyHabitCandidate(text) {
   const explicitPersonal = EXPLICIT_PERSONAL_PREFERENCE_RE.test(text);
   if (explicitPersonal && (POLITE_PREFERENCE_QUESTION_RE.test(text) || ANALYSIS_OR_NORM_REQUEST_RE.test(text)))
     return false;
+  if (SINGLE_PROJECT_SCOPE_RE.test(text)) {
+    return AGENT_PROMPT_PREFIX_RE.test(text) || NOISY_HABIT_DISCUSSION_RE.test(text) || INFORMATION_SEEKING_OR_COMPLAINT_RE.test(text);
+  }
   if (explicitPersonal && PROJECT_CONVENTION_RE.test(text) && !SINGLE_PROJECT_SCOPE_RE.test(text)) {
     return AGENT_PROMPT_PREFIX_RE.test(text) || NOISY_HABIT_DISCUSSION_RE.test(text) || INFORMATION_SEEKING_OR_COMPLAINT_RE.test(text);
   }
@@ -1281,10 +1284,12 @@ async function captureHabitIntentWithCli($, root, text) {
     const candidate = Reflect.get(parsed, "candidate");
     const habitType = typeof candidate === "object" && candidate !== null ? Reflect.get(candidate, "habit_type") : "";
     const suggestedScope = typeof candidate === "object" && candidate !== null ? Reflect.get(candidate, "suggested_scope") : "";
+    const suggestedDestination = typeof candidate === "object" && candidate !== null ? Reflect.get(candidate, "suggested_destination") : "";
     return {
       captured: true,
       habitType: typeof habitType === "string" ? habitType : "",
-      suggestedScope: typeof suggestedScope === "string" ? suggestedScope : ""
+      suggestedScope: typeof suggestedScope === "string" ? suggestedScope : "",
+      suggestedDestination: typeof suggestedDestination === "string" ? suggestedDestination : ""
     };
   } catch {
     return NO_CAPTURE;
@@ -1620,6 +1625,20 @@ function uniqueStructuredIds(packets, startup) {
 function packetChars(packets, heading) {
   return packets.find((packet) => packet.trim().startsWith(heading))?.length ?? 0;
 }
+function scopedHabitMeasurements(packets, habitChars) {
+  const packet = packets.find((candidate) => candidate.trim().startsWith("## User Habit Reminder")) ?? "";
+  const lines = packet.split(`
+`).filter((line) => line.startsWith("- [habit-"));
+  const projectLines = lines.filter((line) => line.includes("Personal preference for this project only"));
+  const userLines = lines.filter((line) => !line.includes("Personal preference for this project only"));
+  const projectMeasured = projectLines.reduce((total, line) => total + line.length + 1, 0);
+  return {
+    userItems: userLines.length,
+    userChars: projectLines.length === 0 ? habitChars : userLines.reduce((total, line) => total + line.length + 1, 0),
+    projectItems: projectLines.length,
+    projectChars: userLines.length === 0 ? habitChars : projectMeasured
+  };
+}
 function startupItemCount(startup) {
   if (!startup)
     return 0;
@@ -1633,6 +1652,7 @@ function buildMemoryUsageEntry(input, options = {}) {
   const startupItems = startupItemCount(startup);
   const recallChars = packetChars(input.packets, "## SyberMem Recall Hints");
   const habitChars = packetChars(input.packets, "## User Habit Reminder");
+  const habitScopes = scopedHabitMeasurements(input.packets, habitChars);
   const normChars = packetChars(input.packets, "## Relevant Project Norms");
   const injectedIds = uniqueStructuredIds(input.packets, startup);
   const digestItems = injectedIds.filter((id) => id.startsWith("digest-")).length;
@@ -1648,6 +1668,10 @@ function buildMemoryUsageEntry(input, options = {}) {
     recall_chars: recallChars,
     habit_items: summary.habitCount,
     habit_chars: habitChars,
+    user_habit_items: habitScopes.userItems,
+    user_habit_chars: habitScopes.userChars,
+    project_habit_items: habitScopes.projectItems,
+    project_habit_chars: habitScopes.projectChars,
     norm_items: summary.normCount,
     norm_chars: normChars,
     startup_items: startupItems,
@@ -1734,8 +1758,11 @@ function pendingHabitToast() {
   return "\uD83D\uDCA1 SyberMem \u6709\u4E00\u6761\u5F85\u786E\u8BA4\u7684\u4E60\u60EF\u5019\u9009 \u2014 \u7528 /sybermem-habit \u786E\u8BA4\u540E\u5373\u53EF\u5728\u540E\u7EED\u4F1A\u8BDD\u88AB\u6CE8\u5165";
 }
 function habitCandidateToast(habitIntent) {
+  if (habitIntent.captured && habitIntent.suggestedScope === "project" && habitIntent.suggestedDestination === "norm") {
+    return "\uD83D\uDCA1 SyberMem \u53D1\u73B0\u4E00\u6761\u50CF\u662F\u672C\u9879\u76EE\u7684\u5171\u4EAB\u89C4\u8303 \u2014 \u7528 /sybermem-record \u786E\u8BA4 norm\uFF0C\u6216\u7528 /sybermem-habit \u8BB0\u6210\u4E2A\u4EBA\u9879\u76EE\u4E60\u60EF";
+  }
   if (habitIntent.captured && habitIntent.suggestedScope === "project") {
-    return "\uD83D\uDCA1 SyberMem \u53D1\u73B0\u4E00\u6761\u50CF\u662F\u672C\u9879\u76EE\u7684\u7EA6\u5B9A \u2014 \u53EF\u7528 /sybermem-record \u8BB0\u4E3A\u51B3\u7B56/\u9700\u6C42\uFF0C\u6216 /sybermem-habit \u786E\u8BA4";
+    return "\uD83D\uDCA1 SyberMem \u53D1\u73B0\u4E00\u6761\u672C\u9879\u76EE\u4E13\u5C5E\u4E2A\u4EBA\u5DE5\u7A0B\u4E60\u60EF\u5019\u9009 \u2014 \u7528 /sybermem-habit \u786E\u8BA4\u662F\u5426\u8BB0\u6210\u4E2A\u4EBA\u9879\u76EE\u4E60\u60EF\u6216\u5171\u4EAB\u89C4\u8303";
   }
   if (habitIntent.captured && habitIntent.suggestedScope === "user") {
     return "\uD83D\uDCA1 SyberMem \u53D1\u73B0\u4E00\u6761\u53EF\u590D\u7528\u7684\u4E2A\u4EBA\u4E60\u60EF \u2014 \u9700\u8981\u7684\u8BDD\u7528 /sybermem-habit \u4E00\u6B65\u786E\u8BA4";

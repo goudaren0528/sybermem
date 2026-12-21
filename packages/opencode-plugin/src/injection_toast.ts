@@ -106,8 +106,11 @@ export function pendingHabitToast(): string {
 }
 
 export function habitCandidateToast(habitIntent: import("./habit_intent").HabitIntentResult): string {
+  if (habitIntent.captured && habitIntent.suggestedScope === "project" && habitIntent.suggestedDestination === "norm") {
+    return "💡 SyberMem 发现一条像是本项目的共享规范 — 用 /sybermem-record 确认 norm，或用 /sybermem-habit 记成个人项目习惯"
+  }
   if (habitIntent.captured && habitIntent.suggestedScope === "project") {
-    return "💡 SyberMem 发现一条像是本项目的约定 — 可用 /sybermem-record 记为决策/需求，或 /sybermem-habit 确认"
+    return "💡 SyberMem 发现一条本项目专属个人工程习惯候选 — 用 /sybermem-habit 确认是否记成个人项目习惯或共享规范"
   }
   if (habitIntent.captured && habitIntent.suggestedScope === "user") {
     return "💡 SyberMem 发现一条可复用的个人习惯 — 需要的话用 /sybermem-habit 一步确认"

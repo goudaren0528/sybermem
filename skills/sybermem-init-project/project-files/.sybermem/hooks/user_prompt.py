@@ -38,9 +38,31 @@ def _read_payload(raw: bytes) -> tuple[str, str]:
     return payload.get("prompt", "") or payload.get("userPrompt", "") or "", session_id if isinstance(session_id, str) else ""
 
 
-def _journal_memory_usage(root: Path, session_id: str, record_ids: list[str], chars: int) -> None:
+def _journal_memory_usage(
+    root: Path,
+    session_id: str,
+    record_ids: list[str],
+    chars: int,
+    *,
+    habit_markdown: str = "",
+    norm_markdown: str = "",
+) -> None:
     """Write the Claude per-turn input journal consumed by the Stop collector."""
-    if not record_ids:
+    habit_lines = [line for line in habit_markdown.splitlines() if line.startswith("- [habit-")]
+    project_lines = [line for line in habit_lines if "Personal preference for this project only" in line]
+    user_lines = [line for line in habit_lines if line not in project_lines]
+    habit_items = len(habit_lines) or (1 if habit_markdown and "- " in habit_markdown else 0)
+    norm_ids = [line.split("]", 1)[0][3:] for line in norm_markdown.splitlines() if line.startswith("- [norm-")]
+    habit_chars = len(habit_markdown.strip())
+    norm_chars = len(norm_markdown.strip())
+    project_habit_chars = (
+        habit_chars if len(user_lines) == 0 and project_lines else sum(len(line) + 1 for line in project_lines)
+    )
+    user_habit_chars = (
+        habit_chars if len(project_lines) == 0 and user_lines else sum(len(line) + 1 for line in user_lines)
+    )
+    total_items = len(record_ids) + habit_items + len(norm_ids)
+    if total_items <= 0:
         return
     try:
         from datetime import datetime, timezone
@@ -52,15 +74,19 @@ def _journal_memory_usage(root: Path, session_id: str, record_ids: list[str], ch
             "timestamp": datetime.now(timezone.utc).isoformat().replace("+00:00", "Z"),
             "host": "claude",
             "session_id": session_id[:80],
-            "total_items": len(record_ids),
-            "total_chars": chars,
+            "total_items": total_items,
+            "total_chars": chars + habit_chars + norm_chars,
             "digest_items": sum(1 for rid in record_ids if rid.startswith("digest-")),
             "recall_items": len(record_ids),
             "recall_chars": chars,
-            "habit_items": 0,
-            "habit_chars": 0,
-            "norm_items": 0,
-            "norm_chars": 0,
+            "habit_items": habit_items,
+            "habit_chars": habit_chars,
+            "user_habit_items": len(user_lines),
+            "user_habit_chars": user_habit_chars,
+            "project_habit_items": len(project_lines),
+            "project_habit_chars": project_habit_chars,
+            "norm_items": len(norm_ids),
+            "norm_chars": norm_chars,
             "startup_items": 0,
             "startup_chars": 0,
             "injected_ids": record_ids,
@@ -195,10 +221,19 @@ def main() -> int:
 
         _run_intent_capture(root, prompt)
         packet, injected = _run_recall(root, prompt)
-        _write_additional_context([packet, _run_habit_reminder(prompt), _run_scoped_norms(root, prompt)])
+        habit_markdown = _run_habit_reminder(prompt)
+        norm_markdown = _run_scoped_norms(root, prompt)
+        _write_additional_context([packet, habit_markdown, norm_markdown])
         if packet and injected:
             recall_hook.log_recall_event(root, "inject", records=injected)
-            _journal_memory_usage(root, session_id, [item["record_id"] for item in injected], len(packet))
+        _journal_memory_usage(
+            root,
+            session_id,
+            [item["record_id"] for item in injected] if packet and injected else [],
+            len(packet) if packet and injected else 0,
+            habit_markdown=habit_markdown,
+            norm_markdown=norm_markdown,
+        )
         return 0
     except Exception:  # noqa: BROAD_EXCEPT_OK - fail open, never block a prompt.
         return 0

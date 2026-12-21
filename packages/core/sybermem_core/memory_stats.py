@@ -259,6 +259,7 @@ def _empty_memory_usage(status: str) -> dict:
         "avg_chars_per_turn": None,
         "p95_chars_per_turn": None,
         "lanes": {lane: {"items": 0, "chars": 0} for lane in ("recall", "habit", "norm", "startup")},
+        "habit_scopes": {scope: {"items": 0, "chars": 0} for scope in ("user", "project")},
     }
 
 

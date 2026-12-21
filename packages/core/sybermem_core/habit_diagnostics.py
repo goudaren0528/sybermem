@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
+from pathlib import Path
 from typing import Final, Literal, TypedDict
 
 from sybermem_core.user_habit_model import Confidence, Habit, HabitSearchResult, HabitStatus, InjectionPolicy
@@ -12,6 +13,8 @@ PromptHabitDecision = Literal["selected", "not_selected", "excluded"]
 
 class PromptHabitDiagnostic(TypedDict):
     habit_id: str
+    scope: str
+    project_id: str
     habit_type: str
     status: str
     confidence: str
@@ -55,18 +58,36 @@ EXCLUSION_REASONS: Final = {
     "excluded_policy_not_prompt_ok",
     "excluded_review_expired",
     "excluded_not_applies_to_match",
+    "excluded_duplicate_norm",
+    "excluded_duplicate_habit",
 }
 
 
-def evaluate_prompt_habits(*, context: str, higher_authority_text: str = "") -> PromptHabitEvaluation:
+def evaluate_prompt_habits(
+    *,
+    context: str,
+    higher_authority_text: str = "",
+    scope: str | None = None,
+    project_root: Path | None = None,
+) -> PromptHabitEvaluation:
     """Explain prompt-time user-habit reminder selection without side effects."""
     from sybermem_core import user_habits
 
     # Same-package coupling is intentional: diagnostics must reuse production scoring
     # helpers so dry-runs and real prompt-time reminders cannot drift.
     prompt = PromptHabitContext(terms=frozenset(user_habits._terms(context)), blocked_by_authority=bool(higher_authority_text))
-    habits = [habit for habit in user_habits.list_habits(status=None) if habit.status is not HabitStatus.DELETED]
+    habits = [
+        habit
+        for habit in user_habits._candidate_habits(
+            scope,
+            project_root,
+            status=None,
+            for_delivery=scope is None,
+        )
+        if habit.status is not HabitStatus.DELETED
+    ]
     rows = [_diagnose_prompt_habit(habit, prompt) for habit in habits]
+    _suppress_duplicate_habits(rows, habits, project_root, context)
     selected_ids = _selected_prompt_habit_ids(rows, habits)
     explained: list[PromptHabitDiagnostic] = [
         {**row, "decision": "selected", "reasons": [*row["reasons"], "selected"]}
@@ -81,10 +102,41 @@ def evaluate_prompt_habits(*, context: str, higher_authority_text: str = "") -> 
         "evaluated": len(habits),
         "selected": len(selected_ids),
         "floor": user_habits._PROMPT_RELEVANCE_FLOOR,
-        "pending_candidates": len(user_habits.list_habit_candidates()),
+        "pending_candidates": len(
+            user_habits.list_habit_candidates(scope=scope, project_root=project_root)
+            if scope in {"user", "project"}
+            else user_habits.list_visible_habit_candidates(project_root=project_root, for_delivery=scope is None)
+        ),
         "context_summary": user_habits._diagnostic_context_summary(context),
         "habits": explained,
     }
+
+
+def _suppress_duplicate_habits(
+    rows: list[PromptHabitDiagnostic],
+    habits: list[Habit],
+    project_root: Path | None,
+    context: str,
+) -> None:
+    from sybermem_core import user_habits
+
+    norm_statements = user_habits._active_norm_statements(project_root, context)
+    groups: dict[str, list[int]] = {}
+    for index, habit in enumerate(habits):
+        key = user_habits._normalized_statement(habit.statement)
+        groups.setdefault(key, []).append(index)
+    for key, indices in groups.items():
+        if key in norm_statements:
+            for index in indices:
+                rows[index]["reasons"].append("excluded_duplicate_norm")
+                rows[index]["decision"] = "excluded"
+            continue
+        if len(indices) < 2:
+            continue
+        ordered = sorted(indices, key=lambda index: (0 if habits[index].scope == "project" else 1, index))
+        for index in ordered[1:]:
+            rows[index]["reasons"].append("excluded_duplicate_habit")
+            rows[index]["decision"] = "excluded"
 
 
 def _diagnose_prompt_habit(habit: Habit, prompt: PromptHabitContext) -> PromptHabitDiagnostic:
@@ -97,6 +149,8 @@ def _diagnose_prompt_habit(habit: Habit, prompt: PromptHabitContext) -> PromptHa
     reasons = _prompt_exclusion_reasons(habit, prompt, matched_applies, matched_not_applies, score)
     return {
         "habit_id": habit.habit_id,
+        "scope": habit.scope,
+        "project_id": habit.project_id,
         "habit_type": habit.habit_type.value,
         "status": habit.status.value,
         "confidence": habit.confidence.value,

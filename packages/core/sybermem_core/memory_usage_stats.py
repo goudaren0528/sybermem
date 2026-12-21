@@ -9,6 +9,7 @@ from typing import Final, TypedDict
 
 
 LANES: Final = ("recall", "habit", "norm", "startup")
+HABIT_SCOPES: Final = ("user", "project")
 MAX_JOURNAL_BYTES: Final = 1_000_000
 # Hosts that write the memory-usage journal in this schema. OpenCode was first;
 # Codex hooks now write the same schema, so both are aggregated together.
@@ -29,6 +30,7 @@ class MemoryUsageStats(TypedDict):
     avg_chars_per_turn: float | None
     p95_chars_per_turn: int | None
     lanes: dict[str, LaneStats]
+    habit_scopes: dict[str, LaneStats]
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,6 +40,7 @@ class UsageTurn:
     chars: int
     digest_items: int
     lanes: dict[str, LaneStats]
+    habit_scopes: dict[str, LaneStats]
 
 
 @dataclass(frozen=True, slots=True)
@@ -122,10 +125,14 @@ def nearest_rank_p95(values: list[int]) -> int | None:
 def _aggregate(turns: list[UsageTurn], status: str) -> MemoryUsageStats:
     chars = sum(turn.chars for turn in turns)
     lanes = {lane: {"items": 0, "chars": 0} for lane in LANES}
+    habit_scopes = {scope: {"items": 0, "chars": 0} for scope in HABIT_SCOPES}
     for turn in turns:
         for lane in LANES:
             lanes[lane]["items"] += turn.lanes[lane]["items"]
             lanes[lane]["chars"] += turn.lanes[lane]["chars"]
+        for scope in HABIT_SCOPES:
+            habit_scopes[scope]["items"] += turn.habit_scopes[scope]["items"]
+            habit_scopes[scope]["chars"] += turn.habit_scopes[scope]["chars"]
     return {
         "status": status,
         "turns": len(turns),
@@ -135,6 +142,7 @@ def _aggregate(turns: list[UsageTurn], status: str) -> MemoryUsageStats:
         "avg_chars_per_turn": chars / len(turns) if turns else None,
         "p95_chars_per_turn": nearest_rank_p95([turn.chars for turn in turns]),
         "lanes": lanes,
+        "habit_scopes": habit_scopes,
     }
 
 
@@ -148,6 +156,7 @@ def _empty_stats(status: str) -> MemoryUsageStats:
         "avg_chars_per_turn": None,
         "p95_chars_per_turn": None,
         "lanes": {lane: {"items": 0, "chars": 0} for lane in LANES},
+        "habit_scopes": {scope: {"items": 0, "chars": 0} for scope in HABIT_SCOPES},
     }
 
 
@@ -171,7 +180,21 @@ def _parse_turn(row: dict[str, object]) -> UsageTurn | None:
         lane: {"items": _non_negative_int(row.get(f"{lane}_items")) or 0, "chars": _non_negative_int(row.get(f"{lane}_chars")) or 0}
         for lane in LANES
     }
-    return UsageTurn(timestamp, numeric["total_items"], numeric["total_chars"], digest_items, lanes)
+    project_items_raw = _non_negative_int(row.get("project_habit_items"))
+    project_chars_raw = _non_negative_int(row.get("project_habit_chars"))
+    user_items_raw = _non_negative_int(row.get("user_habit_items"))
+    user_chars_raw = _non_negative_int(row.get("user_habit_chars"))
+    # Legacy rows contained only global user habits. New rows may report a split;
+    # any missing half is the remaining total rather than guessed from text.
+    project_items = project_items_raw or 0
+    project_chars = project_chars_raw or 0
+    user_items = user_items_raw if user_items_raw is not None else max(lanes["habit"]["items"] - project_items, 0)
+    user_chars = user_chars_raw if user_chars_raw is not None else max(lanes["habit"]["chars"] - project_chars, 0)
+    habit_scopes = {
+        "user": {"items": user_items, "chars": user_chars},
+        "project": {"items": project_items, "chars": project_chars},
+    }
+    return UsageTurn(timestamp, numeric["total_items"], numeric["total_chars"], digest_items, lanes, habit_scopes)
 
 
 def _parse_outcome(row: dict[str, object]) -> UsageOutcome | None:

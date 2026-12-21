@@ -6,7 +6,7 @@ from typing import Literal, NewType, TypedDict
 
 
 HabitId = NewType("HabitId", str)
-Scope = Literal["user"]
+Scope = Literal["user", "project"]
 
 
 class InvalidHabitError(Exception):
@@ -52,6 +52,7 @@ class HabitEvent(TypedDict, total=False):
     event: str
     habit_id: str
     scope: Scope
+    project_id: str
     habit_type: str
     statement: str
     source_kind: str
@@ -83,6 +84,7 @@ class Habit:
     review_after: str | None
     injection_policy: InjectionPolicy
     superseded_by: str | None
+    project_id: str = ""
 
 
 @dataclass(frozen=True, slots=True)

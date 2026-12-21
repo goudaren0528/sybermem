@@ -87,4 +87,8 @@ def build_portfolio() -> dict:
             "reason": "" if (path / ".sybermem" / "INDEX.md").is_file() else "INDEX.md missing; run sybermem project index build",
         })
 
-    return {"projects": projects}
+    return {
+        "view": "engineering_memory",
+        "scope_note": "Read-only repository engineering status; excludes personal habits, priorities and commitments.",
+        "projects": projects,
+    }

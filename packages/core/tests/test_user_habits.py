@@ -802,17 +802,20 @@ def test_classify_habit_intent_suggests_scope(tmp_path: Path, monkeypatch: pytes
     user_scope = classify_habit_intent("我一律用中文回复")
     assert user_scope is not None and user_scope["suggested_scope"] == "user"
 
-    # Project-scoped phrasing suggests a project record instead of a user habit
+    # Project-scoped team wording suggests the project scope and a shared norm destination.
     project_scope = classify_habit_intent("以后这个项目的 PR 都要小而聚焦")
-    assert project_scope is None
+    assert project_scope is not None
+    assert project_scope["suggested_scope"] == "project"
+    assert project_scope["suggested_destination"] == "norm"
 
     # Mixed / unclear phrasing stays ambiguous so the confirm step asks
     ambiguous = classify_habit_intent("以后先出方案再写代码")
     assert ambiguous is not None and ambiguous["suggested_scope"] == "ambiguous"
 
-    # English project scope is recognized too
+    # English project scope is recognized as a project-scoped candidate.
     english_project = classify_habit_intent("always keep this repo's commits small")
-    assert english_project is None
+    assert english_project is not None
+    assert english_project["suggested_scope"] == "project"
 
 
 def test_capture_habit_intent_writes_candidate_without_creating_a_habit(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:

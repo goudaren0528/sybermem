@@ -116,6 +116,36 @@ def test_user_prompt_hook_journals_abstain_without_memory_usage(tmp_path: Path) 
     assert result.stdout == ""
 
 
+def test_user_prompt_hook_journals_global_and_project_habit_scope_breakdown(tmp_path: Path) -> None:
+    project = create_sybermem_project(tmp_path)
+    habit_packet = "\n".join([
+        "## User Habit Reminder",
+        "",
+        "- [habit-a] This user habit may apply: Prefer concise replies.",
+        "- [habit-b] Personal preference for this project only may apply: Review migration tests first.",
+    ])
+    write_routed_launcher(
+        tmp_path,
+        {"context hook": json.dumps({"results": [], "habit": habit_packet, "norms": []})},
+    )
+
+    result = _run_in_project(
+        USER_PROMPT_HOOK,
+        {"hookEventName": "UserPromptSubmit", "userPrompt": "review migration tests", "session_id": "ses_scopes"},
+        project,
+        tmp_path,
+    )
+
+    assert result.returncode == 0
+    usage = _read_jsonl(project / ".sybermem" / ".memory-usage.jsonl")
+    assert len(usage) == 1
+    assert usage[0]["habit_items"] == 2
+    assert usage[0]["user_habit_items"] == 1
+    assert usage[0]["project_habit_items"] == 1
+    assert usage[0]["user_habit_chars"] > 0
+    assert usage[0]["project_habit_chars"] > 0
+
+
 def test_session_end_hook_writes_outcome_with_precision(tmp_path: Path) -> None:
     # Given: a project where a prior turn injected change-1, change-1 anchors a file
     # that was edited this session (simulated via record-files launcher output).

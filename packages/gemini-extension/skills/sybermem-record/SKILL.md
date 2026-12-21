@@ -183,7 +183,7 @@ Reject any other relation. Ask for the missing source, relation, or target rathe
 
 After a new record is written and verified, make a quick semantic look-back over the session. If the user expressed a reusable preference, standing requirement, or binding project rule, offer once to preserve it.
 
-- Personal or cross-project preference: offer a user habit through `/sybermem-habit`.
+- Personal preference: offer `/sybermem-habit`. Use `--scope user` for a cross-project preference or `--scope project` for a workflow that applies only to this bound repository. Shared team obligations belong in a confirmed `norm`, never in a personal habit.
 - Binding project rule that must govern future work: offer to crystallize a `norm` record.
 - Ordinary convention that is not yet binding: keep it as an ordinary `decision` or `requirement` record.
 
