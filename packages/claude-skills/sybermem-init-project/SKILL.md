@@ -93,7 +93,7 @@ Normalize the user-confirmed target to an absolute path before running the comma
 show that normalized path and reconfirm if it differs from the intended scope.
 Compare returned `root` using that same normalized target. These checks do not prove
 model consumption. For a single-host setup, append `--host codex`, `--host claude`,
-`--host opencode`, `--host pi` or `--host gemini` to the refresh command after verifying the flag in `--help`.
+`--host opencode`, `--host pi`, `--host gemini`, `--host antigravity` or `--host deepseek` to the refresh command after verifying the flag in `--help`.
 When `claude_hooks` is `not_configured`, do not add or repair Claude settings for
 another host. This is not a Claude installation success signal.
 
@@ -127,7 +127,7 @@ the manual flow. Any separately authorized recovery uses the same confirmed scop
 
 ### Step 0.5: Fast-path health check (existing projects only)
 
-**First, update the health check script itself.** Copy `project-files/.sybermem/hooks/check_project_health.py` from the installed skill template to the project's `.sybermem/hooks/check_project_health.py`, replacing the existing file unconditionally. This is safe because the script is SyberMem-owned and contains no user content. This ensures the health check always knows about the latest managed-file requirements, even when the project was initialized with an older version of SyberMem.
+Use the CLI report's `hook_runtime.status`. A `global` binding uses local launchers, including the health check itself. Do not overwrite launchers with skill templates. For `partial` or `invalid`, inspect the preserved files and global installation before any repair. Project refresh is not required for later hook implementation updates.
 
 Then run it:
 

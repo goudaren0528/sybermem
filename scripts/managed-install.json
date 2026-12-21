@@ -9,10 +9,10 @@
   "retired_skills": [
     "sybermem-phase-confirm", "sybermem-team-publish", "sybermem-team-summary", "sybermem-link"
   ],
-  "runtime_dirs": ["cli"],
+  "runtime_dirs": ["cli", "current", "releases"],
   "runtime_files": [
     "launch_hook.py", "launch_record_change_on_stop.py", "launch_session_start_context.py",
-    "launch_user_prompt.py", "launch_recall_outcome_on_stop.py", "VERSION",
+    "launch_user_prompt.py", "launch_recall_outcome_on_stop.py", "run_hook.py", "VERSION",
     "managed-install.json", "safe-managed-remove.py", "opencode-install.py"
   ],
   "codex_hook_files": [

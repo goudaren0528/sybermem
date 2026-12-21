@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+## 0.19.0 - 2026-12-21
+
+### Added
+- Installers stage versioned hook releases under `~/.claude/sybermem/releases/` and switch `current` atomically. Windows and filesystems without symlink support use a file pointer.
+- `sybermem doctor --runtime` now reports whether the current checkout has working shared hook launchers, independently of the project version stamp.
+
+### Changed
+- Run `sybermem project refresh` once per legacy checkout to migrate managed hook copies. Subsequent global hook updates take effect without rewriting project files. Settings, templates and new host wiring still require explicit local changes.
+- Project deactivation removes matching launchers while preserving records, backups and custom hooks.
+- Clarified that Antigravity CLI `agy` 1.6.1 ignores Gemini's `BeforeAgent` event. Use the converted `recall` skill instead.
+
 ## 0.18.1 - 2026-12-20
 
 ### Fixed

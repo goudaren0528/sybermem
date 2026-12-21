@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from .hook_runtime import HOOK_NAMES, HOOKS, is_launcher
 from .project import disabled_marker, shared_agent_instructions
 from .project_refresh_settings import _guard, deactivate_settings_file
 
@@ -36,13 +37,13 @@ def _remove_marker_block(text: str, start: str, end: str) -> str:
 def deactivate_project_sybermem(root: Path) -> dict[str, object]:
     changed = []
 
-    # 1) Preserve .sybermem/ untouched
     sybermem_dir = root / ".sybermem"
     if not sybermem_dir.is_dir():
         raise ValueError(f"No .sybermem directory found at {root}")
     shared_instructions = shared_agent_instructions(root)
     marker = disabled_marker(root)
     _guard(marker)
+    launchers = [root / HOOKS / name for name in HOOK_NAMES if is_launcher(root / HOOKS / name)]
 
     # 2) Remove SyberMem hook/env entries from .claude/settings.json (non-destructive)
     settings_path = root / ".claude" / "settings.json"
@@ -70,6 +71,10 @@ def deactivate_project_sybermem(root: Path) -> dict[str, object]:
 
     marker.parent.mkdir(parents=True, exist_ok=True)
     marker.touch(exist_ok=True)
+    for launcher in launchers:
+        if is_launcher(launcher):
+            launcher.unlink()
+            changed.append(launcher.as_posix())
     return {
         "status": "project_deactivated",
         "root": str(root).replace('\\', '/'),

@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "fs"
+import { existsSync, lstatSync, readFileSync, readlinkSync } from "fs"
 import { join } from "path"
 
 function userHome(): string | null {
@@ -31,6 +31,31 @@ export function readProjectVersion(root: string): string {
     }
   } catch {}
   return ""
+}
+
+function hasSharedHooks(root: string): boolean {
+  const home = userHome()
+  if (!home) return false
+  const runtime = join(home, ".claude", "sybermem")
+  try {
+    const pointer = join(runtime, "current")
+    const link = lstatSync(pointer)
+    const relative = link.isSymbolicLink() ? readlinkSync(pointer) : readFileSync(pointer, "utf-8").trim()
+    if (!/^releases\/[0-9]+\.[0-9]+\.[0-9]+(?:-[a-f0-9]{16})?$/.test(relative)) return false
+    const release = join(runtime, relative)
+    const metadata = JSON.parse(readFileSync(join(release, "runtime.json"), "utf-8"))
+    if (metadata?.schema_version !== 1 || metadata.managed_by !== "sybermem" ||
+        metadata.version !== readFileSync(join(release, "VERSION"), "utf-8").trim() ||
+        !Array.isArray(metadata.hooks) || metadata.hooks.length !== 8 || !existsSync(join(runtime, "run_hook.py"))) return false
+    return metadata.hooks.every((name: string) => {
+      if (!/^[a-z_]+\.py$/.test(name) || !existsSync(join(release, ".sybermem", "hooks", name))) return false
+      const launcher = join(root, ".sybermem", "hooks", name)
+      const info = lstatSync(launcher)
+      return info.isFile() && info.size <= 1024 && readFileSync(launcher, "utf-8").startsWith('"""SyberMem shared hook v1"""')
+    })
+  } catch {
+    return false
+  }
 }
 
 function parse(version: string): number[] {
@@ -75,7 +100,7 @@ export function projectNeedsUpdate(root: string, installed: string): boolean {
   if (!installed || !isManagedProject(root)) return false
   const project = readProjectVersion(root)
   if (!project) return true
-  return compareVersions(project, installed) < 0
+  return compareVersions(project, installed) < 0 && !hasSharedHooks(root)
 }
 
 export function updateNudgeMessage(root: string): string | null {

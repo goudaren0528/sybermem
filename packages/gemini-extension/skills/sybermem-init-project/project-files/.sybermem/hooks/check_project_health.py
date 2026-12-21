@@ -332,10 +332,20 @@ def check_settings_json(root: Path) -> dict:
     }
 
 
+def hook_source(path: Path) -> str | None:
+    content = read_text(path)
+    release = globals().get("shared_release")
+    if release is not None:
+        from sybermem_core.hook_runtime import HOOKS, LAUNCHER
+        if content == LAUNCHER:
+            return read_text(release / HOOKS / path.name)
+    return content
+
+
 def check_stop_hook(root: Path) -> dict:
     """Check record_change_on_stop.py status."""
     path = root / ".sybermem" / "hooks" / "record_change_on_stop.py"
-    content = read_text(path)
+    content = hook_source(path)
     if content is None:
         return {"status": "missing"}
     # Check for unified nudge state path (lifecycle layer feature)
@@ -346,7 +356,7 @@ def check_stop_hook(root: Path) -> dict:
 def check_session_start_hook(root: Path) -> dict:
     """Check session_start_context.py status — detect stale versions that over-inject."""
     path = root / ".sybermem" / "hooks" / "session_start_context.py"
-    content = read_text(path)
+    content = hook_source(path)
     if content is None:
         return {"status": "missing"}
     # Stale if it still injects full Topic Index or skill list into output
@@ -364,7 +374,7 @@ def check_session_start_hook(root: Path) -> dict:
 def check_task_recall_hook(root: Path) -> dict:
     """Check task_recall.py status — detect stale copies missing task recall output contract."""
     path = root / ".sybermem" / "hooks" / "task_recall.py"
-    content = read_text(path)
+    content = hook_source(path)
     if content is None:
         return {"status": "missing"}
     has_task_context_banner = "SyberMem retrieval hints for this task (maximum 3):" in content
@@ -388,7 +398,7 @@ def check_task_recall_hook(root: Path) -> dict:
 def check_user_prompt_hook(root: Path) -> dict:
     """Check user_prompt.py status — the merged record-intent + task-recall hook (batch A)."""
     path = root / ".sybermem" / "hooks" / "user_prompt.py"
-    content = read_text(path)
+    content = hook_source(path)
     if content is None:
         return {"status": "missing"}
     # Fresh copies orchestrate both legacy modules in one process.
@@ -647,9 +657,9 @@ def main(*, read_only: bool = False, host: str = "auto") -> int:
     # even when the project was initialized with an older version of SyberMem.
     me = Path(__file__).resolve()
     sources = GLOBAL_TEMPLATE_PROJECT_FILES
-    if host != "auto":
+    if host in ("claude", "opencode", "codex"):
         sources = (sources[("claude", "opencode", "codex").index(host)],)
-    for project_files in (() if read_only else sources):
+    for project_files in (() if read_only or "shared_release" in globals() else sources):
         skill_base = project_files / ".sybermem" / "hooks"
         template_health = skill_base / "check_project_health.py"
         if template_health.is_file():
@@ -728,6 +738,6 @@ def main(*, read_only: bool = False, host: str = "auto") -> int:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--read-only", action="store_true")
-    parser.add_argument("--host", choices=("auto", "claude", "codex", "opencode"), default="auto")
+    parser.add_argument("--host", choices=("auto", "claude", "codex", "opencode", "pi", "gemini", "antigravity", "deepseek"), default="auto")
     options = parser.parse_args()
     raise SystemExit(main(read_only=options.read_only, host=options.host))

@@ -136,12 +136,7 @@ shell installers remain supported alternatives.
 
 The OpenCode plugin and CLI-using skills prefer that fixed launcher when an OpenCode or agent subprocess cannot resolve bare `sybermem` from PATH. SyberMem does not modify persistent PATH automatically; adding the launcher directory to PATH remains an optional user choice.
 
-That global refresh does not replace project-local SyberMem files. Existing
-projects still need `/sybermem-update` when you want refreshed managed hooks,
-templates, or instruction files inside the project. Older users should re-run
- the global install or update first to get the major-specific OpenCode plugin
- (V1 `~/.config/opencode/plugins/sybermem.ts`, V2 `~/.config/opencode/sybermem-v2/`) with prompt-time record-intent and
-recall debug support, then run `/sybermem-update` so project-managed files stay fresh.
+Global updates do not rewrite project files. Refresh each legacy checkout once to migrate its managed hook copies. Later hook updates use the global runtime automatically. Run a project refresh again only for local changes such as templates or settings.
 `/sybermem-update` now uses the deterministic `sybermem project refresh --format json`
 CLI path first for project-local files. It falls back to agent-orchestrated
 `/sybermem-init-project` only when the CLI is missing, exits nonzero, or emits
@@ -167,7 +162,7 @@ not change the OpenCode recall path above: OpenCode uses its own `chat.message` 
 Use this workflow:
 
 1. run the global install or global update first
-2. run `/sybermem-update` inside an existing project; it should report the CLI refresh JSON summary when the CLI is healthy
+2. for a legacy checkout or local migration, run `/sybermem-update` and check the CLI refresh JSON summary
 3. run `/sybermem-init-project` when initialization is still missing
 
 The OpenCode plugin does not replace project `.sybermem/` files. It complements the project-managed `.sybermem/` and `.claude/settings.json` setup.

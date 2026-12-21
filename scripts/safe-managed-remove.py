@@ -5,6 +5,7 @@ import inspect
 import json
 import os
 from pathlib import Path
+import re
 import shlex
 import shutil
 import stat
@@ -30,7 +31,9 @@ def _is_link_or_reparse(path: Path) -> bool:
 
 
 def _remove_link(path: Path) -> None:
-    if path.is_dir():
+    if path.is_symlink():
+        path.unlink()
+    elif path.is_dir():
         os.rmdir(path)
     else:
         path.unlink()
@@ -356,19 +359,55 @@ def _remove_fixed_plugin(home: Path, manifest: dict[str, object]) -> None:
             remove_child(legacy.parent, legacy.name)
 
 
+def _remove_hook_releases(runtime: Path) -> None:
+    releases = runtime / "releases"
+    _assert_no_linked_ancestor(releases)
+    pointer = runtime / "current"
+    pattern = r"[0-9]+\.[0-9]+\.[0-9]+(?:-[a-f0-9]{16})?"
+    if pointer.is_symlink():
+        relative = pointer.readlink()
+    elif not _is_link_or_reparse(pointer) and pointer.is_file() and pointer.stat().st_size <= 128:
+        relative = Path(pointer.read_text(encoding="utf-8", errors="replace").strip())
+    else:
+        relative = None
+    if relative and relative.parent == Path("releases") and re.fullmatch(pattern, relative.name):
+        remove_child(runtime, "current")
+    if not releases.is_dir():
+        return
+    for release in releases.iterdir():
+        if not re.fullmatch(pattern, release.name) or _is_link_or_reparse(release):
+            continue
+        marker = release / "runtime.json"
+        if _is_link_or_reparse(marker) or not marker.is_file() or marker.stat().st_size > 65536:
+            continue
+        try:
+            metadata = json.loads(marker.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if (isinstance(metadata, dict) and metadata.get("managed_by") == "sybermem"
+                and metadata.get("schema_version") == 1 and metadata.get("version") == release.name.split("-")[0]):
+            remove_child(releases, release.name)
+    if not any(releases.iterdir()):
+        releases.rmdir()
+
+
 def uninstall(home: Path, manifest_path: Path) -> None:
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     if manifest.get("schema_version") != 1:
         raise RuntimeError("unsupported managed-install manifest version")
     allowed_runtime = {
         "launch_hook.py", "launch_record_change_on_stop.py", "launch_session_start_context.py",
-        "launch_user_prompt.py", "launch_recall_outcome_on_stop.py", "VERSION",
+        "launch_user_prompt.py", "launch_recall_outcome_on_stop.py", "run_hook.py", "VERSION",
         "managed-install.json", "safe-managed-remove.py", "opencode-install.py",
     }
     if not isinstance(manifest.get("runtime_files"), list) or any(
         not isinstance(name, str) or name not in allowed_runtime for name in manifest["runtime_files"]
     ):
         raise RuntimeError("managed manifest contains an invalid runtime file")
+    if not isinstance(manifest.get("runtime_dirs"), list) or any(
+        name not in ("cli", "current", "releases") for name in manifest["runtime_dirs"]
+    ):
+        raise RuntimeError("managed manifest contains an invalid runtime directory")
     profile = codex_profile(home)
     registry = codex_registry(profile, set(manifest["codex_hook_files"]))
     _remove_fixed_plugin(home, manifest)
@@ -383,11 +422,18 @@ def uninstall(home: Path, manifest_path: Path) -> None:
         for name in skill_names:
             remove_child(root, name)
     runtime = home / ".claude" / "sybermem"
-    for name in manifest["runtime_dirs"]:
-        remove_child(runtime, name)
+    if "releases" in manifest["runtime_dirs"]:
+        _remove_hook_releases(runtime)
+    if "cli" in manifest["runtime_dirs"]:
+        remove_child(runtime, "cli")
     # Remove the helper and manifest last so this process can finish from installed files.
     runtime_files = [name for name in manifest["runtime_files"] if name not in {"managed-install.json", "safe-managed-remove.py", "opencode-install.py"}]
     for name in runtime_files:
+        if name == "run_hook.py":
+            dispatcher = runtime / name
+            _assert_no_linked_ancestor(dispatcher)
+            if dispatcher.is_file() and not dispatcher.read_bytes().startswith(b'"""Shared layout, read-only probes and standalone global hook dispatch.'):
+                continue
         remove_child(runtime, name)
     codex_hooks = profile / "hooks"
     for name in manifest["codex_hook_files"]:

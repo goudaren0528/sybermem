@@ -76,7 +76,7 @@ sybermem version
 2. Confirm the destination with the initialization skill below or run `sybermem project refresh --host codex --root "." --format json` from the target project root. This creates `.sybermem/` and may update `.gitignore`. Choosing `codex` or `opencode` leaves `.claude/settings.json` untouched.
 3. Save the example decision with the record skill. Run `sybermem search "catalog cache"` and open the matching Markdown record to verify the rationale.
 
-**Upgrading:** update the selected host first, then repeat project refresh in existing repositories. When sharing a project between clients, run project refresh with `--host claude` once to wire Claude Code. A fresh clone rebuilds a missing local index from existing records.
+**Upgrading:** update the selected host, then run project refresh once per legacy checkout to replace managed hook copies with launchers. Later runtime updates apply on the next invocation without changing project files. Refresh again for a fresh clone, an explicit template/settings migration, or to wire Claude Code with `--host claude`. Check the local binding with `sybermem doctor --runtime`.
 
 ## Host support
 
@@ -97,7 +97,7 @@ These are the user-level skills installed by the scripts. For plugin installatio
 - **OpenCode:** ask for a skill by name. Automatic recall requires the plugin for your host version. Restart, verify loading, then try a known record. See the [OpenCode guide](.opencode/INSTALL.md).
 - **Pi:** version 1.9.1 discovered all 13 skills and the read-only `/sybermem-recall` command. Prompt-time injection is not automatic yet. The extension and dedicated skills live under `~/.pi/agent/` and do not install Codex or Claude configuration.
 - **Gemini CLI:** version 0.74.0 validated, installed and discovered all 13 skills in an isolated profile. The extension lives at `~/.gemini/extensions/sybermem`; use `/skills list` or `/sybermem:recall <question>`. The `BeforeAgent` automatic recall hook is opt-in: set `SYBERMEM_GEMINI_AUTO_RECALL=1` to enable it. When Codex is also installed, `~/.agents/skills/sybermem-*` may take precedence over the extension copies; the installer reports this.
-- **Antigravity:** `agy` 1.5.29 validates `--host antigravity`. The installer calls `agy plugin install` to convert the Gemini extension, producing 14 skills (13 SyberMem skills plus `recall`) and the hook. The plugin lives at `~/.gemini/config/plugins/sybermem`; no other client is modified. Automatic recall is off unless `SYBERMEM_GEMINI_AUTO_RECALL=1`.
+- **Antigravity CLI:** `--host antigravity` converts the Gemini extension into 14 skills (including `recall`) under `~/.gemini/config/plugins/sybermem`. Use explicit recall: `agy` 1.6.1 ignores Gemini's `BeforeAgent` event. Desktop delivery is unverified.
 - **DeepSeek Harness:** `--host deepseek` installs the 13 skills under `~/.dsh/skills`. DeepSeek's local skill provider discovers that directory, and it takes precedence over Codex's `~/.agents/skills`. The DeepSeek CLI is not installed here, so runtime discovery and live model use remain unverified.
 
 ## Everyday commands

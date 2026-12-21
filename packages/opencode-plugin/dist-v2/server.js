@@ -1292,7 +1292,7 @@ async function captureHabitIntentWithCli($, root, text) {
 }
 
 // packages/opencode-plugin/src/version_signal.ts
-import { existsSync as existsSync5, readFileSync as readFileSync4 } from "fs";
+import { existsSync as existsSync5, lstatSync as lstatSync2, readFileSync as readFileSync4, readlinkSync } from "fs";
 import { join as join6 } from "path";
 function userHome2() {
   return process.env.USERPROFILE ?? process.env.HOME ?? null;
@@ -1327,6 +1327,32 @@ function readProjectVersion(root) {
   } catch {}
   return "";
 }
+function hasSharedHooks(root) {
+  const home = userHome2();
+  if (!home)
+    return false;
+  const runtime = join6(home, ".claude", "sybermem");
+  try {
+    const pointer = join6(runtime, "current");
+    const link = lstatSync2(pointer);
+    const relative2 = link.isSymbolicLink() ? readlinkSync(pointer) : readFileSync4(pointer, "utf-8").trim();
+    if (!/^releases\/[0-9]+\.[0-9]+\.[0-9]+(?:-[a-f0-9]{16})?$/.test(relative2))
+      return false;
+    const release = join6(runtime, relative2);
+    const metadata = JSON.parse(readFileSync4(join6(release, "runtime.json"), "utf-8"));
+    if (metadata?.schema_version !== 1 || metadata.managed_by !== "sybermem" || metadata.version !== readFileSync4(join6(release, "VERSION"), "utf-8").trim() || !Array.isArray(metadata.hooks) || metadata.hooks.length !== 8 || !existsSync5(join6(runtime, "run_hook.py")))
+      return false;
+    return metadata.hooks.every((name) => {
+      if (!/^[a-z_]+\.py$/.test(name) || !existsSync5(join6(release, ".sybermem", "hooks", name)))
+        return false;
+      const launcher = join6(root, ".sybermem", "hooks", name);
+      const info = lstatSync2(launcher);
+      return info.isFile() && info.size <= 1024 && readFileSync4(launcher, "utf-8").startsWith('"""SyberMem shared hook v1"""');
+    });
+  } catch {
+    return false;
+  }
+}
 function parse(version) {
   return version.trim().split(".").map((raw) => {
     let digits = "";
@@ -1359,7 +1385,7 @@ function projectNeedsUpdate(root, installed) {
   const project = readProjectVersion(root);
   if (!project)
     return true;
-  return compareVersions(project, installed) < 0;
+  return compareVersions(project, installed) < 0 && !hasSharedHooks(root);
 }
 function updateNudgeMessage(root) {
   const installed = readInstalledVersion();

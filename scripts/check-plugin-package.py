@@ -552,6 +552,7 @@ def check_runtime_refresh_wiring(root: Path) -> None:
             "cli" if script.suffix == ".py" else "packages",
             "--upgrade",
             "--force-reinstall",
+            "global-runtime.py",
         ]
         missing = [fragment for fragment in required_fragments if fragment not in script_text]
         if missing:
@@ -565,12 +566,12 @@ def check_managed_removal_wiring(root: Path) -> None:
     manifest = json.loads((root / "scripts/managed-install.json").read_text(encoding="utf-8"))
     claude_runtime = {
         "launch_hook.py", "launch_record_change_on_stop.py", "launch_session_start_context.py",
-        "launch_user_prompt.py", "launch_recall_outcome_on_stop.py",
+        "launch_user_prompt.py", "launch_recall_outcome_on_stop.py", "run_hook.py",
     }
     missing_runtime = sorted(claude_runtime - set(manifest.get("runtime_files", [])))
     if missing_runtime:
         fail(f"scripts/managed-install.json missing Claude runtime: {', '.join(missing_runtime)}")
-    for source in ("global-hook-launcher.py", "claude-runtime-deploy.py"):
+    for source in ("global-hook-launcher.py", "claude-runtime-deploy.py", "global-runtime.py"):
         if not (root / "scripts" / source).is_file():
             fail(f"Missing Claude hook runtime source: {source}")
     for script in (Path("scripts/install.sh"), Path("scripts/update.sh"), Path("scripts/install-remote.sh"),

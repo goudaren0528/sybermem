@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import re
 import os
 import subprocess
@@ -11,7 +12,7 @@ from .project import disabled_marker, ensure_project_yaml, shared_agent_instruct
 from .project_refresh_settings import _guard, migrate_settings_file
 from .project_index import DuplicateRecordIdError, InvalidRecordMetadataError, build_project_index
 from .claude_hook_health import check_managed_claude_hooks
-from . import claude_hook_contract
+from . import claude_hook_contract, hook_runtime
 from .version import get_installed_version
 
 
@@ -108,6 +109,7 @@ class ProjectRefreshReport(TypedDict):
     preserved_custom: list[str]
     claude_hooks: str
     claude_hook_health: dict
+    hook_runtime: dict[str, str]
 
 
 def discover_template_roots() -> tuple[Path, ...]:
@@ -118,6 +120,37 @@ def discover_template_roots() -> tuple[Path, ...]:
         *GLOBAL_TEMPLATE_PROJECT_FILES,
     )
     return tuple(path for path in candidates if path.is_dir())
+
+
+LEGACY_HOOK_DIGESTS = {
+    "check_project_health.py": "356a73a0397b738602d8c195e72702a3a595a013798105b7ae0103eac70a3fc2",
+    "session_start_context.py": "9d002978b0128fbe01541370559a1ee5e3f92a4ebecdef594d096f3a6f651691",
+}
+
+
+def _prepare_launchers(root: Path, templates: dict[str, str]) -> set[str]:
+    paths = {f".sybermem/hooks/{name}" for name in hook_runtime.HOOK_NAMES}
+    if not paths.intersection(templates):
+        return set()
+    try:
+        active = hook_runtime.installed_release()
+    except (OSError, ValueError, RuntimeError) as exc:
+        raise ValueError("Invalid global hook runtime; repair the global installation first") from exc
+    if not active:
+        if any(hook_runtime.is_launcher(_guard_project_path(root, relative)) for relative in paths):
+            raise ValueError("Global hook runtime missing; reinstall before refreshing this project")
+        return set()
+    release, _ = active
+    custom = set()
+    for relative in sorted(paths):
+        target = _guard_project_path(root, relative)
+        if target.exists():
+            current = target.read_text(encoding="utf-8")
+            if current not in (hook_runtime.LAUNCHER, templates.get(relative), (release / relative).read_text(encoding="utf-8")):
+                if hashlib.sha256(current.encode()).hexdigest() != LEGACY_HOOK_DIGESTS.get(target.name):
+                    custom.add(relative)
+        templates[relative] = hook_runtime.LAUNCHER
+    return custom
 
 
 def refresh_project(root: Path, template_roots: tuple[Path, ...] | None = None,
@@ -149,6 +182,8 @@ def refresh_project(root: Path, template_roots: tuple[Path, ...] | None = None,
             templates.pop(".claude/settings.json")
 
     _ensure_known_dirs(resolved_root)
+    _guard_project_path(resolved_root, ".sybermem/project.yaml")
+    custom_hooks = _prepare_launchers(resolved_root, templates)
     for rel_path, template_text in templates.items():
         if rel_path in INSTRUCTION_FILES:
             # CLAUDE.md / AGENTS.md are no longer created or refreshed by SyberMem.
@@ -158,6 +193,8 @@ def refresh_project(root: Path, template_roots: tuple[Path, ...] | None = None,
             continue
         if rel_path == ".claude/settings.json":
             outcome = _refresh_settings_file(resolved_root, template_text, version=claude_version)
+        elif rel_path in custom_hooks:
+            outcome = {"status": "custom_preserved", "action": f"preserve custom {rel_path}"}
         else:
             outcome = _refresh_managed_file(resolved_root, rel_path, template_text)
         files[rel_path] = outcome
@@ -250,6 +287,7 @@ def refresh_project(root: Path, template_roots: tuple[Path, ...] | None = None,
         "preserved_custom": preserved_custom,
         "claude_hooks": claude_hooks,
         "claude_hook_health": claude_hook_health,
+        "hook_runtime": hook_runtime.hook_runtime_report(resolved_root),
     }
 
 
@@ -565,10 +603,11 @@ def _guard_project_path(root: Path, rel_path: str) -> Path:
     current = root
     for part in relative.parts[:-1]:
         current = current / part
-        if current.exists() and current.is_symlink():
+        if current.is_symlink():
             raise ValueError(f"managed path parent is a symlink: {current}")
-    if target.exists() and target.is_symlink():
+    if target.is_symlink():
         raise ValueError(f"managed path is a symlink: {target}")
+    _guard(target)
     target.parent.mkdir(parents=True, exist_ok=True)
     target_parent = target.parent.resolve()
     root_resolved = root.resolve()

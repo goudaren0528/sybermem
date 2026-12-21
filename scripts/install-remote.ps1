@@ -123,6 +123,8 @@ if (-not (Test-Path $CliDir)) {
     # Shared transactional OpenCode deployment.
     & $ClaudePython (Join-Path $ArchiveRoot "scripts\opencode-install.py") install --root $ArchiveRoot --home $env:USERPROFILE
     if ($LASTEXITCODE -ne 0) { throw "OpenCode deployment failed" }
+    & $ClaudePython (Join-Path $ArchiveRoot "scripts\global-runtime.py") --root $ArchiveRoot --home $env:USERPROFILE
+    if ($LASTEXITCODE -ne 0) { throw "Global runtime deployment failed" }
 } finally {
     Remove-Item -Path $TmpDir -Recurse -Force -ErrorAction SilentlyContinue
 }
@@ -162,5 +164,4 @@ Write-Host ""
 Write-Host "Next: open your project and run /sybermem-update"
 Write-Host "If you only want the local project refresh check, run /sybermem-init-project"
 Write-Host ""
-Write-Host "Note: updating global skills does not automatically refresh project managed files; run /sybermem-update in the project (it removes legacy AGENTS.md / CLAUDE.md protocol blocks)"
-Write-Host "Global Claude hook runtime deployed; project settings NOT migrated. Run sybermem project refresh inside each project. Host behavior is unverified."
+Write-Host "Global Claude hook runtime deployed; project settings NOT migrated. Run sybermem project refresh once for new or legacy checkouts. Migrated projects follow global hook updates. Host behavior is unverified."

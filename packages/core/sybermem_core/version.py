@@ -5,7 +5,7 @@ from importlib import metadata
 # Bundled fallback, kept in sync with the repo-root VERSION file by
 # scripts/sync-version.py. importlib.metadata is the source of truth when the
 # package is installed; this constant only backstops editable/source checkouts.
-FALLBACK_VERSION = "0.18.1"
+FALLBACK_VERSION = "0.19.0"
 
 
 def get_installed_version() -> str:
@@ -66,7 +66,7 @@ def is_outdated(project_version: str, installed_version: str) -> bool:
 
 
 def project_needs_update(
-    *, is_managed: bool, project_version: str, installed_version: str
+    *, is_managed: bool, project_version: str, installed_version: str, runtime_mode: str = ""
 ) -> bool:
     """Decide whether a managed project should be nudged to run /sybermem-update.
 
@@ -77,7 +77,7 @@ def project_needs_update(
     - managed and stamp < installed -> True.
     - managed and stamp >= installed -> False.
     """
-    if not installed_version or not is_managed:
+    if not installed_version or not is_managed or runtime_mode == "global":
         return False
     if not project_version:
         return True

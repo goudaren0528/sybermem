@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from .hook_runtime import hook_runtime_report
 from .records import parse_project_yaml
 from .version import get_installed_version, project_needs_update
 
@@ -22,17 +23,20 @@ def version_report(root: Path | None) -> dict[str, object]:
     """
     installed = get_installed_version()
     project = ""
+    runtime_mode = ""
     is_managed = False
     if root is not None:
         is_managed = (root / ".sybermem" / "project.yaml").is_file()
         if is_managed:
             try:
                 project = parse_project_yaml(root).get("sybermem_version", "")
+                runtime_mode = hook_runtime_report(root)["status"]
             except Exception:
                 project = ""
                 is_managed = False  # unreadable identity -> treat as not judgeable
     outdated = project_needs_update(
-        is_managed=is_managed, project_version=project, installed_version=installed
+        is_managed=is_managed, project_version=project, installed_version=installed,
+        runtime_mode=runtime_mode,
     )
     return {
         "installed": installed,
@@ -49,6 +53,7 @@ def runtime_report(root: Path | None, version: dict[str, object]) -> dict[str, o
     not promote project stamps, old journals, or on-disk plugins to live proof.
     """
     return {
+        "hook_runtime": hook_runtime_report(root),
         "installation": {
             "status": "available",
             "version": version["installed"],
