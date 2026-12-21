@@ -13,6 +13,10 @@ export interface MemoryUsageEntry {
   readonly recall_chars: number
   readonly habit_items: number
   readonly habit_chars: number
+  readonly user_habit_items: number
+  readonly user_habit_chars: number
+  readonly project_habit_items: number
+  readonly project_habit_chars: number
   readonly norm_items: number
   readonly norm_chars: number
   readonly startup_items: number
@@ -71,6 +75,25 @@ function packetChars(packets: readonly string[], heading: string): number {
   return packets.find((packet) => packet.trim().startsWith(heading))?.length ?? 0
 }
 
+function scopedHabitMeasurements(packets: readonly string[], habitChars: number): {
+  readonly userItems: number
+  readonly userChars: number
+  readonly projectItems: number
+  readonly projectChars: number
+} {
+  const packet = packets.find((candidate) => candidate.trim().startsWith("## User Habit Reminder")) ?? ""
+  const lines = packet.split("\n").filter((line) => line.startsWith("- [habit-"))
+  const projectLines = lines.filter((line) => line.includes("Personal preference for this project only"))
+  const userLines = lines.filter((line) => !line.includes("Personal preference for this project only"))
+  const projectMeasured = projectLines.reduce((total, line) => total + line.length + 1, 0)
+  return {
+    userItems: userLines.length,
+    userChars: projectLines.length === 0 ? habitChars : userLines.reduce((total, line) => total + line.length + 1, 0),
+    projectItems: projectLines.length,
+    projectChars: userLines.length === 0 ? habitChars : projectMeasured,
+  }
+}
+
 function startupItemCount(startup: string): number {
   if (!startup) return 0
   const bullets = startup.split("\n").filter((line) => /^-\s/.test(line.trim())).length
@@ -83,6 +106,7 @@ export function buildMemoryUsageEntry(input: MemoryUsageInput, options: MemoryUs
   const startupItems = startupItemCount(startup)
   const recallChars = packetChars(input.packets, "## SyberMem Recall Hints")
   const habitChars = packetChars(input.packets, "## User Habit Reminder")
+  const habitScopes = scopedHabitMeasurements(input.packets, habitChars)
   const normChars = packetChars(input.packets, "## Relevant Project Norms")
   const injectedIds = uniqueStructuredIds(input.packets, startup)
   const digestItems = injectedIds.filter((id) => id.startsWith("digest-")).length
@@ -98,6 +122,10 @@ export function buildMemoryUsageEntry(input: MemoryUsageInput, options: MemoryUs
     recall_chars: recallChars,
     habit_items: summary.habitCount,
     habit_chars: habitChars,
+    user_habit_items: habitScopes.userItems,
+    user_habit_chars: habitScopes.userChars,
+    project_habit_items: habitScopes.projectItems,
+    project_habit_chars: habitScopes.projectChars,
     norm_items: summary.normCount,
     norm_chars: normChars,
     startup_items: startupItems,

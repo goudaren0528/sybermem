@@ -123,6 +123,8 @@ def cmd_context_session(args: argparse.Namespace) -> int:
         "mode": checkpoint["mode"],
         "brief": list(checkpoint.get("brief", [])),
         "next_action": checkpoint["next_action"],
+        "next_engineering_action": checkpoint.get("next_engineering_action", checkpoint["next_action"]),
+        "contract_scope": checkpoint.get("contract_scope", "engineering_memory"),
     }
     if args.format == "json":
         print(dump_json(payload))
@@ -155,12 +157,22 @@ def cmd_context_habit(args: argparse.Namespace) -> int:
         context=args.context,
         higher_authority_text=args.higher_authority_text,
     )
+    reminded = _habit_ids(markdown)
+    project_habits = markdown.count("Personal preference for this project only")
     payload = {
         "kind": "habit",
         "delivery": args.delivery,
         "delivery_metadata": {"mode": args.delivery},
+        "context_metadata": {
+            "source": "sybermem",
+            "lanes": {
+                "project_habit": project_habits,
+                "user_habit": max(0, len(reminded) - project_habits),
+            },
+            "items": len(reminded),
+        },
         "context": args.context,
-        "reminded": _habit_ids(markdown),
+        "reminded": reminded,
         "markdown": markdown,
     }
     _print_json_or_markdown(args, payload, markdown)
@@ -235,6 +247,19 @@ def cmd_context_hook(args: argparse.Namespace) -> int:
         payload["habit"] = render_habit_reminder_markdown(context=query)
     except (ValueError, OSError):
         pass
+    habit_markdown = str(payload.get("habit", ""))
+    project_habits = habit_markdown.count("Personal preference for this project only")
+    habit_items = len(_habit_ids(habit_markdown))
+    payload["context_metadata"] = {
+        "source": "sybermem",
+        "lane_counts": {
+            "engineering_recall": len(payload.get("results", [])),
+            "project_habit": project_habits,
+            "user_habit": max(0, habit_items - project_habits),
+            "habit": habit_items,
+            "project_norm": len(payload.get("norms", [])),
+        },
+    }
     print(dump_json(payload))
     return 0
 

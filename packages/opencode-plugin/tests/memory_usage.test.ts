@@ -42,6 +42,10 @@ describe("memory usage journal", () => {
       recall_chars: 51,
       habit_items: 1,
       habit_chars: 47,
+      user_habit_items: 1,
+      user_habit_chars: 47,
+      project_habit_items: 0,
+      project_habit_chars: 0,
       norm_items: 1,
       norm_chars: 57,
       startup_items: 1,
@@ -51,6 +55,21 @@ describe("memory usage journal", () => {
     })
     expect(JSON.stringify(entry)).not.toContain("keep it small")
     expect(JSON.stringify(entry)).not.toContain("prefer tests")
+  })
+
+  it("separates validated project habits from global user habits", () => {
+    const packet = [
+      "## User Habit Reminder",
+      "",
+      "- [habit-a] This user habit may apply: Prefer concise replies.",
+      "- [habit-b] Personal preference for this project only may apply: Review migration tests first.",
+    ].join("\n")
+    const entry = buildMemoryUsageEntry({ sessionID: "session-scopes", packets: [packet], startup: "" })
+    expect(entry.habit_items).toBe(2)
+    expect(entry.user_habit_items).toBe(1)
+    expect(entry.project_habit_items).toBe(1)
+    expect(entry.user_habit_chars).toBeGreaterThan(0)
+    expect(entry.project_habit_chars).toBeGreaterThan(0)
   })
 
   it("records no model-visible usage when all lanes are empty", () => {

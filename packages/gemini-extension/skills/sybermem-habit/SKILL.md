@@ -1,19 +1,21 @@
 ---
 name: sybermem-habit
-description: Use when the user wants SyberMem to remember, review, search, pause, delete, or be reminded about personal preferences, habits, working style, tool choices, review style, communication style, or cross-project user-level memory.
+description: Use when the user wants SyberMem to remember, review, search, pause, delete, or be reminded about cross-project personal preferences or project-scoped personal engineering habits, distinguishing them from shared project norms.
 ---
 
 # sybermem-habit Skill
 
-**Announce at start:** "I'm using the sybermem-habit skill to manage user-level habit memory."
+**Announce at start:** "I'm using the sybermem-habit skill to manage personal habit memory."
 
-Manage explicit User Habit Memory. Habits are personal preferences stored under `~/.sybermem/user-habits/` or `SYBERMEM_HOME/user-habits/`, not project `.sybermem/` records.
+Manage explicit personal habits. Global habits live under `~/.sybermem/user-habits/` or `SYBERMEM_HOME/user-habits/`. Project-scoped personal engineering habits live under `~/.sybermem/project-habits/<project_id>/` and never enter the repository's shared `.sybermem/` records.
 
 ## Hard Rules
 
 - Propose the normalized statement in the user's language for this request unless an explicit memory language is specified. Use English when unclear. Keep CLI options, identifiers, enum values and code unchanged. Save the confirmed wording without translating it again.
 - Confirmation first: do not create an active habit unless the user explicitly asks to remember it or confirms your normalized statement.
 - Never use `/sybermem-record` for personal habits.
+- A project habit is personal and applies only to its bound `project_id`. A shared team rule belongs in a `norm` record after separate confirmation. Never turn repetition of a personal habit into a team rule.
+- An unapproved checkout or a copied `project.yaml` must not disclose project habits. Explicit `habit bind` or an explicit project-scope save establishes the local binding; automatic recall never binds.
 - Never write raw prompt text into project records.
 - Do not infer habits silently from behavior.
 - Prefer normalized, durable statements over verbatim user phrasing.
@@ -28,22 +30,24 @@ Before running SyberMem CLI commands, resolve a command variable first. On Windo
 
 | Intent | Command |
 |---|---|
-| Add habit | `$SyberMemCli habit add --type <type> --applies-to <tag> "<normalized statement>"` / `"$SYBERMEM_CLI" habit add --type <type> --applies-to <tag> "<normalized statement>"` |
-| List active | `$SyberMemCli habit list` / `"$SYBERMEM_CLI" habit list` |
-| List all | `$SyberMemCli habit list --all --format json` / `"$SYBERMEM_CLI" habit list --all --format json` |
-| Search | `$SyberMemCli habit search "<query>" --format json` / `"$SYBERMEM_CLI" habit search "<query>" --format json` |
-| Pause | `$SyberMemCli habit pause <habit-id>` / `"$SYBERMEM_CLI" habit pause <habit-id>` |
-| Delete | `$SyberMemCli habit delete <habit-id>` / `"$SYBERMEM_CLI" habit delete <habit-id>` |
-| Visible reminder | `$SyberMemCli habit remind --context "<bounded context>" --format markdown` / `"$SYBERMEM_CLI" habit remind --context "<bounded context>" --format markdown` |
-| Manual injection | `$SyberMemCli habit inject --context "<bounded context>" --format markdown` / `"$SYBERMEM_CLI" habit inject --context "<bounded context>" --format markdown` |
-| Test prompt-time recall | `$SyberMemCli habit test --context "<bounded context>"` / `"$SYBERMEM_CLI" habit test --context "<bounded context>"` |
-| Explain one habit | `$SyberMemCli habit explain --id <habit-id> --context "<bounded context>" --format json` / `"$SYBERMEM_CLI" habit explain --id <habit-id> --context "<bounded context>" --format json` |
-| Pending candidates (list) | `$SyberMemCli habit intent-status --format json` / `"$SYBERMEM_CLI" habit intent-status --format json` |
-| Discard ONE candidate | `$SyberMemCli habit intent-discard <candidate-id>` / `"$SYBERMEM_CLI" habit intent-discard <candidate-id>` |
-| Clear ALL candidates | `$SyberMemCli habit intent-clear` / `"$SYBERMEM_CLI" habit intent-clear` |
-| Awareness snapshot | `$SyberMemCli habit awareness --format json` / `"$SYBERMEM_CLI" habit awareness --format json` |
+| Add global habit | `$SyberMemCli habit add --scope user --type <type> --applies-to <tag> "<normalized statement>"` |
+| Add project habit | `$SyberMemCli habit add --scope project --type <type> --applies-to <tag> "<normalized statement>"` |
+| Bind current checkout | `$SyberMemCli habit bind --format json` |
+| List active | `$SyberMemCli habit list --scope all` (omit scope for the same available view; explicit `user` or `project` narrows it) |
+| List all statuses | `$SyberMemCli habit list --scope all --all --format json` |
+| Search | `$SyberMemCli habit search --scope all "<query>" --format json` |
+| Pause / delete | `$SyberMemCli habit pause --scope <user\|project> <habit-id>`; delete uses the same scope flag |
+| Visible reminder / injection | `$SyberMemCli habit remind --scope all --context "<bounded context>" --format markdown`; `inject` accepts the same scope |
+| Test / explain | `$SyberMemCli habit test --scope all --context "<bounded context>"`; `explain --scope <user\|project\|all> --id <habit-id>` |
+| Pending candidates | `$SyberMemCli habit intent-status --scope all --format json` |
+| Discard ONE candidate | `$SyberMemCli habit intent-discard --scope <user\|project> <candidate-id>` |
+| Clear scoped candidates | `$SyberMemCli habit intent-clear --scope <user\|project>` |
+| Awareness snapshot | `$SyberMemCli habit awareness --scope all --format json` |
+| Quiet global reminders | `$SyberMemCli habit config --global-delivery disabled --format json` |
 
-`habit intent-status --format json` returns `{ "count": N, "candidates": [ { "candidate_id", "habit_type", "suggested_scope", "summary", "created_at" }, ... ] }`, newest first (bounded to the last few, expired entries pruned). Use `candidate_id` to confirm or discard a specific one.
+For Unix, use `"$SYBERMEM_CLI"` with the same arguments. `--scope project` resolves the current checkout and requires a valid local binding; it fails clearly instead of falling back to a global habit.
+
+`habit intent-status --scope all --format json` returns the visible candidates, newest first (bounded to the last few, expired entries pruned). Candidates include `candidate_id`, `habit_type`, `scope`, `suggested_scope`, `suggested_destination`, `project_id` for project entries, `summary`, and `created_at`.
 
 Types: `workflow`, `style`, `tooling`, `communication`, `review`, `avoidance`.
 
@@ -53,15 +57,15 @@ Use `habit test` when the user asks what would recall for a given context, or wh
 
 ## Workflow
 
-**Always start by reading BOTH active habits and pending candidates**, then branch on intent:
+**Always start by reading BOTH active habits and pending candidates with `--scope all`**, then branch on intent. If a project store is unbound, report that fact rather than switching to global scope.
 
 1. Read state:
-   - `$SyberMemCli habit list --format json` → active habits.
-   - `$SyberMemCli habit intent-status --format json` → pending candidates (list, newest first).
+   - `$SyberMemCli habit list --scope all --format json` → active global and approved project habits.
+   - `$SyberMemCli habit intent-status --scope all --format json` → pending candidates (list, newest first).
 2. **Default status view (no explicit add/confirm/discard/pause/delete request).** When the user just invoked `/sybermem-habit` (or said something vague like "看看我的习惯"), present a compact status view and ask what they want — do NOT jump straight to adding:
    ```
    Active habits (N):
-   - [habit-…] <statement>  (<type>, applies_to=…)
+   - [habit-…] (<global|project>) <statement>  (<type>, applies_to=…)
    Pending candidates (M):
    1. [cand-…] <age> ago (<type>/<scope>): "<summary>"
    2. …
@@ -77,24 +81,25 @@ Use `habit test` when the user asks what would recall for a given context, or wh
 
 The passive capture is candidate-only and never creates a habit on its own. To turn a specific pending candidate into a real habit in one confirmed step:
 
-1. Read the list: `$SyberMemCli habit intent-status --format json`. Each candidate carries `candidate_id`, a suggested `habit_type`, a suggested `suggested_scope` (`user` / `project` / `ambiguous`), a bounded `summary` of the user's own words, and `created_at`. If more than one is pending, ask which one (by number / summary) unless the user already pointed at one.
+1. Read the list: `$SyberMemCli habit intent-status --scope all --format json`. Each candidate carries a bounded summary and suggested scope/destination. If more than one is pending, ask which one unless the user already pointed at one.
 2. Propose ONE normalized statement. **Prefer the current conversation** (freshest, most complete wording); fall back to the candidate's `summary` when the triggering context has scrolled away. Never present the summary as an already-active habit — it is a proposal to confirm.
-3. Route by `suggested_scope` (a suggestion; the user always decides):
-   - `user` → a cross-project personal habit. Propose statement + type, confirm, then add it (below).
-   - `project` → a project-specific convention. Do NOT add a user habit; suggest recording it via `/sybermem-record` as a `decision` or `requirement`, then discard the candidate.
-   - `ambiguous` → ask ONE question: "记成跨项目的个人习惯，还是本项目的约定（走 /sybermem-record）？" Route by the answer.
-4. On confirmation of a user habit, add it: `$SyberMemCli habit add --type <type> --applies-to <tag> "<normalized statement>"`.
-5. Discard THAT candidate so it does not linger: `$SyberMemCli habit intent-discard <candidate-id>` (discard the single confirmed one, not the whole list).
+3. Route by scope and audience. The user decides:
+   - `user` → a cross-project personal habit. Confirm and add with `--scope user`.
+   - `project` + personal wording (`suggested_destination=habit`) → a personal project habit. Confirm and add with `--scope project`.
+   - `project` + team obligation (`suggested_destination=norm`) → suggest `/sybermem-record` as a shared `norm`; alternatively confirm a personal project habit only if the user explicitly says it is personal.
+   - `ambiguous` → ask once whether this is a global personal habit, a project-personal habit, or a shared project norm. Do not persist unresolved scope automatically.
+4. On confirmation, use the chosen explicit scope. Project writes bind the current checkout on the first explicit save.
+5. Discard only the matching candidate with its scope after a successful save or explicit dismissal. Preserve it when a write fails.
 
 ## Discarding a candidate
 
-If the user wants to drop a candidate without activating it, discard just that one:
+If the user wants to drop a candidate without activating it, discard just that one with its scope:
 
 ```
-$SyberMemCli habit intent-discard <candidate-id>
+$SyberMemCli habit intent-discard --scope <user|project> <candidate-id>
 ```
 
-Use `$SyberMemCli habit intent-clear` only when the user wants to drop ALL pending candidates at once. If the user declines a specific candidate, discard that one and do not add anything.
+Use `$SyberMemCli habit intent-clear --scope <user|project>` only when the user wants to drop all pending candidates in that scope.
 
 ## Semantic nomination (you judge intent, not keywords)
 
@@ -110,12 +115,14 @@ Nominate a candidate (confirmation-first) when EITHER holds:
 - The same constraint is expressed **two or more times** in this session/section —
   repetition is a strong signal it should become a norm.
 
-Route by where it belongs (no new storage — use the existing homes):
+Route by both audience and boundary:
 
-- Personal / cross-project preference → a **user habit** (`habit add ...`).
-- Project-specific convention/norm → suggest a **`decision` or `requirement` record**
-  via `/sybermem-record` instead (that is the norm's real home). Do not force it into
-  a user habit.
+- Cross-project personal preference → a **user habit** (`habit add --scope user`).
+- Personal engineering workflow in this repository → a **project habit**
+  (`habit add --scope project`); it remains local to this user and project.
+- Shared team/repository obligation → suggest a **`norm` record** via
+  `/sybermem-record` after separate confirmation. Do not infer team authority from
+  a personal habit.
 
 Friction rules (keep it friendly, never nagging):
 
@@ -132,7 +139,7 @@ User: "以后改代码前先给方案，帮我记住。"
 Run:
 
 ```bash
-$SyberMemCli habit add --type workflow --applies-to planning --applies-to implementation "Prefer plans before code changes"
+$SyberMemCli habit add --scope user --type workflow --applies-to planning --applies-to implementation "Prefer plans before code changes"
 ```
 
 User: "这个偏好只在压缩时带上就行，别每轮都提醒。"
@@ -140,8 +147,20 @@ User: "这个偏好只在压缩时带上就行，别每轮都提醒。"
 Run (opt into the more conservative compaction-only policy; prompt-time is the default):
 
 ```bash
-$SyberMemCli habit add --type workflow --applies-to planning --applies-to implementation --injection-policy compaction_ok "Prefer plans before code changes"
+$SyberMemCli habit add --scope user --type workflow --applies-to planning --applies-to implementation --injection-policy compaction_ok "Prefer plans before code changes"
 ```
+
+User (inside a bound project): "我在这个项目里习惯先看 migration tests，记成个人习惯。"
+
+Run:
+
+```bash
+$SyberMemCli habit add --scope project --type workflow --applies-to migration "Review migration tests first"
+```
+
+User (team rule): "本仓库所有 schema PR 都必须包含 rollback test，确认记成规范。"
+
+Run `/sybermem-record` to confirm and create a shared `norm`; do not save it as a personal project habit.
 
 User: "这像不像一个要记住的习惯？"
 
@@ -155,7 +174,9 @@ $SyberMemCli habit remind --context "planning implementation preference" --forma
 
 | Mistake | Correct behavior |
 |---|---|
-| Writing a habit through `/sybermem-record` | Use `$SyberMemCli habit add` or `"$SYBERMEM_CLI" habit add`; habits are user-level. |
+| Writing a personal habit through `/sybermem-record` | Use `habit add --scope user` for global preferences or `--scope project` for project-personal preferences. |
+| Writing a team obligation as a personal habit | Confirm and record a shared `norm` separately. |
+| Reading project habits from an unbound/copied checkout | Run explicit `habit bind` or an explicit project-scope save first; automatic recall must stay silent. |
 | Saving a habit after observing repeated behavior | Ask for confirmation first. |
 | Storing the user's raw prompt as the habit | Store a normalized statement. |
 | Treating a pending candidate as already active | Explain that candidates require confirmation; use `habit test` to show pending count and selected=0. |

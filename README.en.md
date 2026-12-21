@@ -109,10 +109,10 @@ These are the user-level skills installed by the scripts. For plugin installatio
 | Check the local index | `sybermem project index check`; run `sybermem project index build` if missing or stale |
 | Inspect memory usage | `sybermem project memory-stats`; missing logs do not imply zero usage |
 | Organize phases and check summary freshness | `sybermem project phase analyze` writes the phase index; `sybermem digest status` is read-only |
-| Inspect project rules or personal preferences | `sybermem norms list` or `sybermem habit list` |
+| Inspect project rules or personal preferences | `sybermem norms list` or `sybermem habit list --scope all` |
 | Search across projects | Run `sybermem project init --register` in each existing project, then `sybermem index build` and `sybermem search "cache" --scope workspace` |
 
-`resume` leads with recent records and the next action; a stale phase index lowers confidence but does not turn resume into a mandatory phase analysis. Text `search` results show `key_conclusion` immediately after the title, followed by source, authority and lifecycle; use `--format json` for the full record.
+`resume` and `next-step` are repository engineering-continuity views. They lead with technical records and the next engineering-memory maintenance action; they do not represent owner goals, cross-project priority or authorization to act. A stale phase index lowers confidence but does not turn resume into a mandatory phase analysis. Text `search` results show `key_conclusion` immediately after the title, followed by source, authority and lifecycle; use `--format json` for the full record. `portfolio` likewise summarizes engineering state only and excludes personal habits and owner commitments.
 
 The record skill creates complete records. `sybermem record id --type decision` **only generates an ID**. Check the original text, date and successor links before treating an older decision as current guidance.
 
@@ -124,7 +124,7 @@ A host may surface a read-only record draft at the end of a session. It does not
 
 - **Project records:** commit only reviewed records, digests, norms and project identity. Check the remote URL in `.sybermem/project.yaml` and the record text for credentials, private paths and raw conversations before sharing.
 - **Machine-local files:** `.sybermem/INDEX.md` is rebuildable. Keep runtime logs, hooks and client settings out of shared memory. Git transfers files, not an installation or trust decisions.
-- **Personal preferences:** stored separately in `~/.sybermem/user-habits/` by default. Local storage does not guarantee all content stays on the machine: memories delivered to a client can enter model context.
+- **Personal engineering habits:** global preferences live under `~/.sybermem/user-habits/`; preferences that apply only to one repository live under `~/.sybermem/project-habits/<project_id>/`. Project habits remain user-local, do not enter Git, are not shared with collaborators and are not disclosed by an unbound checkout that copied `project.yaml`. Team rules require separate confirmation and belong in `.sybermem/norms/`. Local storage does not guarantee all content stays on the machine: memories delivered to a client can enter model context.
 
 <details>
 <summary>Manual setup, upgrades and diagnostics</summary>

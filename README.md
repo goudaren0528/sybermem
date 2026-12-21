@@ -109,10 +109,10 @@ sybermem version
 | 核对记录索引 | `sybermem project index check`；缺失或过期时运行 `sybermem project index build` |
 | 查看记忆使用情况 | `sybermem project memory-stats`；没有日志不代表使用次数为零 |
 | 整理阶段、检查摘要是否过期 | `sybermem project phase analyze` 会写入阶段索引；`sybermem digest status` 只读 |
-| 查看项目规范或个人习惯 | `sybermem norms list` 或 `sybermem habit list` |
+| 查看项目规范或个人习惯 | `sybermem norms list`，或 `sybermem habit list --scope all` |
 | 跨项目检索 | 在每个已有项目中执行 `sybermem project init --register`，再执行 `sybermem index build` 和 `sybermem search "cache" --scope workspace` |
 
-`resume` 先给出最近记录和下一步；阶段索引过期只会降低置信度，不会把续接强行改成阶段分析。`search` 的文本结果在标题后先显示 `key_conclusion`，再显示来源、权威性和生命周期；需要原文时加 `--format json`。
+`resume` 和 `next-step` 是仓库工程续接视图：先给出最近技术记录和下一项工程记忆维护动作，不表示个人目标、跨项目优先级或执行授权。阶段索引过期只会降低置信度，不会把续接强行改成阶段分析。`search` 的文本结果在标题后先显示 `key_conclusion`，再显示来源、权威性和生命周期；需要原文时加 `--format json`。`portfolio` 同样只读汇总工程状态，不包含个人习惯或私人承诺。
 
 记录技能负责创建完整记录。`sybermem record id --type decision` **只生成 ID**，不会写入决策。搜索历史时请核对原文、日期和替代关系，不要把旧方案直接当成现行规则。
 
@@ -124,7 +124,7 @@ sybermem version
 
 - **项目记录**：只提交审阅过的记录、摘要、规范和项目身份文件。提交前检查 `.sybermem/project.yaml` 的远端地址和记录正文，避免包含凭据、私人路径或原始对话。
 - **本机文件**：`.sybermem/INDEX.md` 可重建。运行日志、钩子和客户端配置不应随项目共享。Git 同步的是文件，不是客户端的安装或信任设置。
-- **个人偏好**：默认存放在 `~/.sybermem/user-habits/`。本地保存不等于内容永不离开设备：交给 AI 客户端的记忆会进入该客户端的模型上下文。
+- **个人工程习惯**：跨项目习惯存放在 `~/.sybermem/user-habits/`；只适用于一个仓库的个人习惯存放在 `~/.sybermem/project-habits/<project_id>/`。项目级习惯是用户本地数据，不进入 Git，不共享给协作者，也不会从复制了 `project.yaml` 的未绑定工作副本自动读取。共享团队规则应单独确认并保存为 `.sybermem/norms/`。本地保存不等于内容永不离开设备：交给 AI 客户端的记忆会进入该客户端的模型上下文。
 
 <details>
 <summary>手动初始化、升级与排障</summary>

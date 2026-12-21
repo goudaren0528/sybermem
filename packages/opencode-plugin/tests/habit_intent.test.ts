@@ -30,18 +30,19 @@ describe("habit intent capture", () => {
     expect(result.suggestedScope).toBe("")
   })
 
-  it("suppresses a single-project convention before the CLI is invoked", async () => {
-    // Given: a single-project convention. The prefilter rejects it, so Core's canned
-    // project-scope response is never consumed and no subprocess is spawned.
-    const { shell, commands } = stubShell(JSON.stringify({ captured: true, candidate: { habit_type: "workflow", suggested_scope: "project" } }))
+  it("lets Core classify an explicit project habit candidate", async () => {
+    // Core owns approval and persistence; the prefilter must not throw away a
+    // durable first-person preference merely because it names this repository.
+    const { shell, commands } = stubShell(JSON.stringify({ captured: true, candidate: { habit_type: "workflow", suggested_scope: "project", suggested_destination: "norm" } }))
 
     // When
     const result = await captureHabitIntentWithCli(shell, "/root", "以后这个项目的 PR 都要小")
 
-    // Then: no capture, and the CLI was never called
-    expect(result.captured).toBe(false)
-    expect(result.suggestedScope).toBe("")
-    expect(commands).toEqual([])
+    // Then: Core's scope and destination are preserved for the confirmation toast.
+    expect(result.captured).toBe(true)
+    expect(result.suggestedScope).toBe("project")
+    expect(result.suggestedDestination).toBe("norm")
+    expect(commands.length).toBe(1)
   })
 
   it("propagates suggested_scope from Core for a prompt that passes the prefilter", async () => {
@@ -99,7 +100,7 @@ describe("habit intent capture", () => {
     expect(looksLikeHabitIntent("每次都跑测试")).toBe(true)
     expect(looksLikeHabitIntent("默认用中文")).toBe(true)
     expect(looksLikeHabitIntent("以后尽量保持 PR 小而聚焦")).toBe(true)
-    expect(looksLikeHabitIntent("以后这个仓库都遵守这个约定")).toBe(false)
+    expect(looksLikeHabitIntent("以后这个仓库都遵守这个约定")).toBe(true)
     // Still silent for ordinary work talk
     expect(looksLikeHabitIntent("重启一下服务")).toBe(false)
   })
@@ -152,14 +153,14 @@ describe("habit intent capture", () => {
     expect(looksLikeHabitIntent("那以后每次更新都要这样吗，有没有通用的更新方式？太麻烦了这样")).toBe(false)
   })
 
-  it("prefilter preserves cross-project workflows but rejects single-project conventions", () => {
+  it("prefilter preserves both personal cross-project and explicit project candidates", () => {
     // First-person cross-project workflows that merely mention PR/branch/规范 are habits.
     expect(looksLikeHabitIntent("我习惯在 PR 中遵守命名规范")).toBe(true)
     expect(looksLikeHabitIntent("always prefer PR reviews before merging branches")).toBe(true)
     expect(looksLikeHabitIntent("我偏好所有项目都使用同一套提交规范")).toBe(true)
-    // A single-project convention or declarative branch topology is not a user habit.
-    expect(looksLikeHabitIntent("以后这个项目的 PR 都要小而聚焦")).toBe(false)
-    expect(looksLikeHabitIntent("以后这个仓库都遵守这个约定")).toBe(false)
+    // Explicit project wording is a candidate; Core decides habit vs norm and approval.
+    expect(looksLikeHabitIntent("以后这个项目的 PR 都要小而聚焦")).toBe(true)
+    expect(looksLikeHabitIntent("以后这个仓库都遵守这个约定")).toBe(true)
   })
 
   it("prefilter preserves explicit analysis/debug habits over generic discussion words", () => {

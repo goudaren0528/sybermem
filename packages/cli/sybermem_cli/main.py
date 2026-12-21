@@ -160,16 +160,26 @@ def cmd_resume(args: argparse.Namespace) -> int:
 def cmd_next_step(args: argparse.Namespace) -> int:
     root = resolve_project_root()
     if root is None:
-        payload = {
+        action = {
             "action": "/sybermem-init-project",
             "reason": "No SyberMem project root found. Initialize the project first.",
+        }
+        payload = {
+            **action,
+            "contract_scope": "engineering_memory",
+            "next_engineering_action": action,
         }
         if args.format == "json":
             print(dump_json(payload))
         else:
             print(f"next: {payload['action']} — {payload['reason']}")
         return 0
-    payload = recommend_next_step(root)
+    action = recommend_next_step(root)
+    payload = {
+        **action,
+        "contract_scope": "engineering_memory",
+        "next_engineering_action": action,
+    }
     if args.format == "json":
         print(dump_json(payload))
     else:

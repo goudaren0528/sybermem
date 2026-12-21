@@ -67,10 +67,17 @@ def build_resume_checkpoint(project_root: Path, mode: ResumeMode = "fast") -> di
     checkpoint = {
         "mode": mode,
         "project": _project_identity(root),
+        "contract_scope": "engineering_memory",
+        "engineering_status": {
+            "phase_state": signals.phase_state,
+            "record_evidence": "available" if progress else "none",
+            "digest_freshness": freshness,
+        },
         "active_phase": status["phase"],
         "progress": progress,
         "risks": risks,
         "next_action": next_action,
+        "next_engineering_action": next_action,
         "confidence": confidence,
         "confidence_reasons": _confidence_reasons(status, signals),
         "freshness": freshness,
@@ -119,11 +126,18 @@ def _empty_checkpoint(root: Path, mode: ResumeMode) -> dict:  # noqa: DICT_OK
     }
     return {
         "mode": mode,
+        "contract_scope": "engineering_memory",
+        "engineering_status": {
+            "phase_state": "missing",
+            "record_evidence": "none",
+            "digest_freshness": "missing",
+        },
         "project": {"status": "no_project", "project_id": "", "slug": root.name, "path": _path(root)},
         "active_phase": {"id": "", "name": "", "lifecycle": "unknown"},
         "progress": [],
         "risks": [],
         "next_action": action,
+        "next_engineering_action": action,
         "confidence": "low",
         "freshness": "missing",
         "recommendation_reason": action["reason"],

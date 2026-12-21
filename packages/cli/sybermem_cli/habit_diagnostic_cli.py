@@ -5,6 +5,7 @@ import sys
 
 from sybermem_core.formats import dump_json
 from sybermem_core.habit_diagnostics import PromptHabitEvaluation, evaluate_prompt_habits
+from sybermem_core.user_habit_model import InvalidHabitError
 
 
 def habit_diagnostic_markdown(payload: PromptHabitEvaluation) -> str:
@@ -20,14 +21,22 @@ def habit_diagnostic_markdown(payload: PromptHabitEvaluation) -> str:
         lines.append("Pending candidates are not active habits; confirm or discard them with /sybermem-habit.")
     rows = payload["habits"]
     if rows:
-        lines.extend(["", "| Habit | Decision | Score | Reason |", "|---|---|---|---|"])
+        lines.extend(["", "| Habit | Scope | Decision | Score | Reason |", "|---|---|---|---|---|"])
         for row in rows:
-            lines.append(f"| {row['habit_id']} | {row['decision']} | {row['score']}/{row['floor']} | {'; '.join(row['reasons'])} |")
+            lines.append(f"| {row['habit_id']} | {row['scope']} | {row['decision']} | {row['score']}/{row['floor']} | {'; '.join(row['reasons'])} |")
     return "\n".join(lines) + "\n"
 
 
 def cmd_habit_test(args: argparse.Namespace) -> int:
-    payload = evaluate_prompt_habits(context=args.context, higher_authority_text=args.higher_authority_text)
+    try:
+        payload = evaluate_prompt_habits(
+            context=args.context,
+            higher_authority_text=args.higher_authority_text,
+            scope=args.scope,
+        )
+    except InvalidHabitError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
     if args.format == "json":
         print(dump_json(payload))
     else:
@@ -36,7 +45,15 @@ def cmd_habit_test(args: argparse.Namespace) -> int:
 
 
 def cmd_habit_explain(args: argparse.Namespace) -> int:
-    payload = evaluate_prompt_habits(context=args.context, higher_authority_text=args.higher_authority_text)
+    try:
+        payload = evaluate_prompt_habits(
+            context=args.context,
+            higher_authority_text=args.higher_authority_text,
+            scope=args.scope,
+        )
+    except InvalidHabitError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
     rows = [row for row in payload["habits"] if row["habit_id"] == args.habit_id]
     if not rows:
         error = {"status": "unknown_habit", "habit_id": args.habit_id}
@@ -57,6 +74,7 @@ def register_habit_diagnostic_commands(habit_sub) -> None:
     test = habit_sub.add_parser("test")
     test.add_argument("--context", required=True)
     test.add_argument("--higher-authority-text", default="")
+    test.add_argument("--scope", choices=["user", "project", "all"], default=None)
     test.add_argument("--format", choices=["json", "markdown"], default="markdown")
     test.set_defaults(func=cmd_habit_test)
 
@@ -64,5 +82,6 @@ def register_habit_diagnostic_commands(habit_sub) -> None:
     explain.add_argument("--id", dest="habit_id", required=True)
     explain.add_argument("--context", required=True)
     explain.add_argument("--higher-authority-text", default="")
+    explain.add_argument("--scope", choices=["user", "project", "all"], default=None)
     explain.add_argument("--format", choices=["json", "markdown"], default="markdown")
     explain.set_defaults(func=cmd_habit_explain)

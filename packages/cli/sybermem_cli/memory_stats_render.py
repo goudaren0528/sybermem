@@ -124,6 +124,14 @@ def _print_memory_usage(payload: dict) -> None:
         ["Lane", "Items", "Chars"],
         [[lane, str(values.get("items", 0)), str(values.get("chars", 0))] for lane, values in usage.get("lanes", {}).items()],
     )
+    habit_scopes = usage.get("habit_scopes", {})
+    if habit_scopes:
+        print("")
+        print("Habit reminder scopes (30d)")
+        _print_table(
+            ["Scope", "Items", "Chars"],
+            [[scope, str(values.get("items", 0)), str(values.get("chars", 0))] for scope, values in habit_scopes.items()],
+        )
 
 
 def _memory_usage_row(label: str, usage: dict) -> list[str]:

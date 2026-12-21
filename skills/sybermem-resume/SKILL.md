@@ -1,18 +1,18 @@
 ---
 name: sybermem-resume
-description: Use when resuming work in a SyberMem project from natural language, with bounded current-state context and trust signals.
+description: Use when recovering repository engineering context in a SyberMem project from natural language, with bounded evidence and trust signals.
 ---
 
 # sybermem-resume Skill
 
-**Announce at start:** "I'm using the sybermem-resume skill to rebuild the current project context."
+**Announce at start:** "I'm using the sybermem-resume skill to rebuild the current engineering context."
 
-`sybermem-resume` is the thin, natural-language-first resume entrypoint for SyberMem. Use it when the user says things like "resume this project", "what was I doing", "catch me up", or "where should I start". It routes to the existing bounded resume, status, search, and next-step behavior. It does not define a new memory store, a new record format, or a second canonical source of truth.
+`sybermem-resume` is the natural-language entrypoint for repository engineering context. Use it for recent technical work, active decisions, open bugs or requirements, stale digests, and the next memory-maintenance check. It does not report personal goals, cross-project priorities, owner commitments, or authority to execute work.
 
 ## Core Invariants
 
 - **Resume is read-only. It never writes records, edits settings, or mutates project memory.**
-- **Resume suggests one next action, but never executes that action automatically.**
+- **Resume suggests one engineering-memory action, but never executes it automatically.**
 - **`.sybermem/` records, digests, and phase index remain the canonical source of truth.**
 - **Phase analysis is optional maintenance. A stale or missing phase index lowers confidence and freshness, but recent records or digests still produce a usable resume.**
 
@@ -34,7 +34,7 @@ Use this skill for requests like:
 - "Resume this project"
 - "What was I doing here?"
 - "Catch me up on the current state"
-- "What's the safest next step?"
+- "Which engineering record should I inspect next?"
 - "Give me the short version before I continue"
 
 If the user explicitly wants a durable conclusion artifact, route to `/sybermem-digest` instead. If they want a broad historical search, route to `/sybermem-search`.
@@ -44,7 +44,7 @@ If the user explicitly wants a durable conclusion artifact, route to `/sybermem-
 Use user-facing language when explaining the modes:
 
 - `/sybermem-resume` or `/sybermem-resume fast`
-  Short restart brief. Show only the current phase, the latest meaningful progress, the main risk, the recommended next action, and why that action is the best next step.
+  Short restart brief. Show only the current phase, recent technical evidence, the main engineering risk, and the suggested record/digest maintenance action.
 
 - `/sybermem-resume standard`
   Default handoff brief. Include the fast view plus a bit more trust context, such as whether a digest already covers the current phase and which open issue or unresolved question most affects the next step.
@@ -54,12 +54,12 @@ Use user-facing language when explaining the modes:
 
 ## Required Output
 
-Return a bounded current-state handoff that includes:
+Return a bounded engineering-evidence handoff that includes:
 
 - current phase
 - recent progress
 - risks or open questions
-- next action
+- next engineering-memory action (`next_engineering_action`; `next_action` remains compatible)
 - confidence
 - freshness
 - reason
@@ -74,7 +74,7 @@ Suggested shape:
 - Current phase: <phase id or title>
 - Recent progress: <one short paragraph or bullets>
 - Risks: <top risk or open question>
-- Next action: <one recommended action>
+- Next engineering-memory action: <record, digest, or engineering lookup action>
 - Confidence: high | medium | low
 - Freshness: current | mixed | stale
 - Reason: <why this action is recommended>
@@ -86,9 +86,9 @@ Suggested shape:
 2. **Choose mode**:
    - no explicit mode or "quick" wording → `fast`
    - ordinary resume / catch-up wording → `standard`
-   - explicit deep handoff / review wording → `deep`
+   - explicit deep engineering handoff / review wording → `deep`
 3. **Collect bounded current-state context** — use the existing resume/status/search/next-step path, not a new retrieval system. Do not turn resume into `/sybermem-phase-analyze` merely because the phase index is stale; keep the recent work and the canonical non-phase next action.
-4. **Render the handoff** — show current phase, recent progress, risks, next action, confidence, freshness, and reason.
+4. **Render the handoff** — show current phase, recent technical evidence, engineering risks, the memory-maintenance action, confidence, freshness, and reason. Treat `contract_scope: engineering_memory` and `engineering_status` as narrowing the view to repository evidence.
 5. **Stop after the handoff** — do not execute the suggested action unless the user asks for that next step separately.
 
 ## OpenCode Notes
@@ -107,6 +107,7 @@ If you catch yourself doing any of these, STOP:
 - Writing a record, digest, or settings file during resume
 - Auto-running the suggested next command
 - Claiming certainty when the source is stale, superseded, or only evidentiary
+- Presenting an engineering-memory suggestion as an owner priority, commitment, or permission to execute
 - Dumping full record bodies instead of a bounded handoff
 - Claiming OpenCode supports unsupported per-prompt injection
 

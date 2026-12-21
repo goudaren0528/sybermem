@@ -22,7 +22,7 @@ def _write_journal(root: Path, lines: list[dict | str]) -> None:
 
 
 def _turn(timestamp: str, chars: int, items: int = 1, **lanes: int) -> dict:
-    return {
+    row = {
         "schema_version": 1,
         "timestamp": timestamp,
         "host": "opencode",
@@ -39,6 +39,10 @@ def _turn(timestamp: str, chars: int, items: int = 1, **lanes: int) -> dict:
         "startup_items": lanes.get("startup_items", 0),
         "startup_chars": lanes.get("startup_chars", 0),
     }
+    for key in ("user_habit_items", "user_habit_chars", "project_habit_items", "project_habit_chars"):
+        if key in lanes:
+            row[key] = lanes[key]
+    return row
 
 
 def test_nearest_rank_p95_uses_boundary_rank() -> None:
@@ -135,6 +139,34 @@ def test_memory_usage_aggregates_lanes_and_p95_without_outcome_double_counting(t
         "norm": {"items": 1, "chars": 9},
         "startup": {"items": 1, "chars": 5},
     }
+    assert result["habit_scopes"] == {
+        "user": {"items": 1, "chars": 7},
+        "project": {"items": 0, "chars": 0},
+    }
+
+
+def test_memory_usage_separates_user_and_project_habit_scopes(tmp_path: Path) -> None:
+    _write_journal(
+        tmp_path,
+        [
+            _turn(
+                "2026-08-14T09:00:00+08:00",
+                30,
+                habit_items=3,
+                habit_chars=30,
+                user_habit_items=1,
+                user_habit_chars=10,
+                project_habit_items=2,
+                project_habit_chars=20,
+            ),
+        ],
+    )
+    result = aggregate_memory_usage(tmp_path, "2026-08-14")
+    assert result["lanes"]["habit"] == {"items": 3, "chars": 30}
+    assert result["habit_scopes"] == {
+        "user": {"items": 1, "chars": 10},
+        "project": {"items": 2, "chars": 20},
+    }
 
 
 def test_memory_usage_parses_codex_host_rows(tmp_path: Path) -> None:
@@ -196,6 +228,10 @@ def test_memory_usage_is_explicitly_unavailable_when_journal_is_missing(tmp_path
             "habit": {"items": 0, "chars": 0},
             "norm": {"items": 0, "chars": 0},
             "startup": {"items": 0, "chars": 0},
+        },
+        "habit_scopes": {
+            "user": {"items": 0, "chars": 0},
+            "project": {"items": 0, "chars": 0},
         },
     }
 

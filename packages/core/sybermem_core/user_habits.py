@@ -7,9 +7,15 @@ import json
 import os
 from pathlib import Path
 import re
-from typing import TYPE_CHECKING, Final, TypeVar
+from typing import TYPE_CHECKING, Final, Literal, TypeVar
 from uuid import uuid4
 
+from sybermem_core.project import resolve_project_root
+from sybermem_core.project_habit_bindings import (
+    ProjectHabitContext,
+    project_habit_home,
+    resolve_project_habit_context,
+)
 from sybermem_core.user_habit_model import (
     Confidence,
     Habit,
@@ -19,6 +25,7 @@ from sybermem_core.user_habit_model import (
     HabitType,
     InjectionPolicy,
     InvalidHabitError,
+    Scope,
 )
 
 EnumValue = TypeVar("EnumValue", bound=Enum)
@@ -31,6 +38,7 @@ INJECTION_LOG_FILE: Final = "injection-log.jsonl"
 # and must not pollute project memory. Capturing writes a candidate for the user
 # to confirm via /sybermem-habit; it NEVER creates an active habit on its own.
 HABIT_INTENT_FILE: Final = ".habit-intent.json"
+HABIT_SETTINGS_FILE: Final = "habit-settings.json"
 MAX_INJECTED_HABITS: Final = 3
 MAX_LOG_EVENTS: Final = 200
 MAX_STATEMENT_CHARS: Final = 300
@@ -80,7 +88,7 @@ _DURABLE_PREFERENCE_RE: Final = re.compile(
     r"以后(?:都|请|记得|默认|一律)?|请记住|帮我记住|记住我|"
     # "我习惯/我偏好" are durable-preference markers; "我希望" alone is a generic one-off
     # request ("我希望你帮我规划…") so it only counts when paired with a standing-time word.
-    r"我(?:习惯|偏好)|我希望(?:以后|每次|默认|一律|总是)|"
+    r"我(?:习惯|偏好)|我在.{0,30}(?:里|中)?(?:习惯|偏好|喜欢|希望)|我希望(?:以后|每次|默认|一律|总是)|"
     # "默认" must be followed by a verb; bare "默认" is a common noun/adjective ("默认调用的模型").
     r"每次都|默认(?:用|先|都)|一律(?:用|先|都)?|总是(?:用|先|都)?)",
     re.IGNORECASE,
@@ -129,7 +137,7 @@ _INFORMATION_SEEKING_OR_COMPLAINT_RE: Final = re.compile(
 )
 _POLITE_PREFERENCE_QUESTION_RE: Final = re.compile(r"(?:可以吗|好吗|行吗|好不好)[\s？！!?。]*$", re.IGNORECASE)
 _EXPLICIT_PERSONAL_PREFERENCE_RE: Final = re.compile(
-    r"(?:我(?:习惯|偏好|喜欢|希望)|请记住我|帮我记住|remember that i|please remember that i|"
+    r"(?:我(?:习惯|偏好|喜欢|希望)|我在.{0,30}(?:里|中)?(?:习惯|偏好|喜欢|希望)|请记住我|帮我记住|remember that i|please remember that i|"
     r"always prefer|i prefer|i usually)",
     re.IGNORECASE,
 )
@@ -227,6 +235,60 @@ def user_habit_home() -> Path:
     return base / HABIT_DIR
 
 
+def _project_context(project_root: Path | None, *, bind: bool = False) -> ProjectHabitContext:
+    root = project_root.resolve() if project_root is not None else resolve_project_root()
+    if root is None:
+        raise InvalidHabitError("project habits require a SyberMem project root")
+    base, _is_default = _sybermem_base()
+    return resolve_project_habit_context(root, base, bind=bind)
+
+
+def bind_current_project_habits(project_root: Path | None = None) -> dict[str, str]:
+    context = _project_context(project_root, bind=True)
+    return {"project_id": context.project_id, "root": str(context.root), "binding": "approved"}
+
+
+def _habit_store(scope: Scope, project_root: Path | None, *, bind: bool = False) -> tuple[Path, str]:
+    if scope == "user":
+        return user_habit_home(), ""
+    if scope == "project":
+        context = _project_context(project_root, bind=bind)
+        return project_habit_home(_sybermem_base()[0], context.project_id), context.project_id
+    raise InvalidHabitError(f"invalid scope: {scope}")
+
+
+def _settings_path() -> Path:
+    return _sybermem_base()[0] / HABIT_SETTINGS_FILE
+
+
+def global_habit_delivery_enabled() -> bool:
+    override = os.environ.get("SYBERMEM_GLOBAL_HABITS", "")
+    if override in {"0", "off", "disabled"}:
+        return False
+    if override in {"1", "on", "enabled"}:
+        return True
+    path = _settings_path()
+    if not path.is_file():
+        return True
+    try:
+        value = json.loads(path.read_text(encoding="utf-8")).get("global_delivery", "enabled")
+    except (OSError, json.JSONDecodeError, AttributeError):
+        return True
+    return value != "disabled"
+
+
+def set_global_habit_delivery(enabled: bool) -> dict[str, str]:
+    path = _settings_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_name(f"{path.name}.{os.getpid()}.tmp")
+    temporary.write_text(
+        json.dumps({"schema_version": 1, "global_delivery": "enabled" if enabled else "disabled"}, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    os.replace(temporary, path)
+    return {"global_delivery": "enabled" if enabled else "disabled"}
+
+
 def _import_legacy_habit_data(base: Path) -> None:
     """One-time, non-destructive import of habit data from the legacy launcher home.
 
@@ -289,6 +351,8 @@ def add_habit(
     not_applies_to: tuple[str, ...] = (),
     injection_policy: InjectionPolicy | str = InjectionPolicy.PROMPT_OK_WHEN_SUPPORTED,
     source_ref: str | None = None,
+    scope: Scope = "user",
+    project_root: Path | None = None,
 ) -> Habit:
     # Default to PROMPT_OK_WHEN_SUPPORTED so a user-confirmed habit is perceptible
     # at prompt time on supported hosts (OpenCode/Claude/Codex) by default, not only
@@ -296,9 +360,21 @@ def add_habit(
     # AFTER the user confirmed the habit, so this controls WHERE a confirmed habit
     # surfaces, never WHETHER it may be remembered. Existing serialized habits keep
     # their stored policy; only newly created habits adopt the new default.
+    if scope == "project":
+        # An explicit save is the first-write approval for this checkout. Linked
+        # worktrees share the Git common directory and therefore the same binding.
+        context = _project_context(project_root, bind=True)
+        home = project_habit_home(_sybermem_base()[0], context.project_id)
+        project_id = context.project_id
+    elif scope == "user":
+        home = user_habit_home()
+        project_id = ""
+    else:
+        raise InvalidHabitError(f"invalid scope: {scope}")
     habit = Habit(
         habit_id=f"habit-{uuid4().hex}",
-        scope="user",
+        scope=scope,
+        project_id=project_id,
         habit_type=_parse_enum(HabitType, habit_type, "habit_type"),
         statement=_single_line(statement),
         source_kind="explicit_user",
@@ -312,24 +388,38 @@ def add_habit(
         injection_policy=_parse_enum(InjectionPolicy, injection_policy, "injection_policy"),
         superseded_by=None,
     )
-    _append_event(_habit_to_event(habit, "add"))
+    try:
+        _append_event(_habit_to_event(habit, "add"), home=home)
+    except OSError as exc:
+        raise InvalidHabitError("habit could not be saved") from exc
     return habit
 
 
-def list_habits(*, status: HabitStatus | str | None = HabitStatus.ACTIVE) -> list[Habit]:
-    habits = _replay_habits()
+def list_habits(
+    *,
+    status: HabitStatus | str | None = HabitStatus.ACTIVE,
+    scope: Scope = "user",
+    project_root: Path | None = None,
+) -> list[Habit]:
+    home, project_id = _habit_store(scope, project_root)
+    habits = _replay_habits(home, scope=scope, project_id=project_id)
     if status is None:
         return habits
     target = _parse_enum(HabitStatus, status, "status")
     return [habit for habit in habits if habit.status is target]
 
 
-def search_habits(query: str) -> list[HabitSearchResult]:
+def search_habits(
+    query: str,
+    *,
+    scope: Scope = "user",
+    project_root: Path | None = None,
+) -> list[HabitSearchResult]:
     terms = _terms(query)
     if not terms:
         return []
     results = []
-    for habit in list_habits(status=None):
+    for habit in list_habits(status=None, scope=scope, project_root=project_root):
         if habit.status is HabitStatus.DELETED:
             continue
         score = _score_habit(habit, terms)
@@ -338,62 +428,203 @@ def search_habits(query: str) -> list[HabitSearchResult]:
     return sorted(results, key=lambda result: (-result.score, result.habit.last_confirmed_at, result.habit.habit_id))
 
 
-def pause_habit(habit_id: str) -> None:
-    _append_status_event(habit_id, HabitStatus.PAUSED)
+def pause_habit(habit_id: str, *, scope: Scope = "user", project_root: Path | None = None) -> None:
+    _append_status_event(habit_id, HabitStatus.PAUSED, scope=scope, project_root=project_root)
 
 
-def delete_habit(habit_id: str) -> None:
-    events = _read_events()
+def delete_habit(habit_id: str, *, scope: Scope = "user", project_root: Path | None = None) -> None:
+    home, _project_id = _habit_store(scope, project_root)
+    events = _read_events(home)
     if habit_id not in {event.get("habit_id", "") for event in events}:
         raise InvalidHabitError(f"unknown habit id: {habit_id}")
-    _write_events([event for event in events if event.get("habit_id") != habit_id])
+    try:
+        _write_events([event for event in events if event.get("habit_id") != habit_id], home=home)
+    except OSError as exc:
+        raise InvalidHabitError("habit could not be deleted") from exc
 
 
-def render_habit_markdown(*, context: str, higher_authority_text: str = "") -> str:
-    selected = _select_injectable(context, higher_authority_text)
+def list_visible_habits(
+    *,
+    status: HabitStatus | str | None = HabitStatus.ACTIVE,
+    project_root: Path | None = None,
+    for_delivery: bool = False,
+) -> list[Habit]:
+    """Return user habits plus this checkout's approved project habits.
+
+    Invalid or unapproved checkouts never expose another project's private store.
+    Explicit scope-specific APIs remain authoritative for management commands.
+    """
+    habits = list_habits(status=status, scope="user") if (not for_delivery or global_habit_delivery_enabled()) else []
+    root = project_root.resolve() if project_root is not None else resolve_project_root()
+    if root is not None:
+        try:
+            project = list_habits(status=status, scope="project", project_root=root)
+        except InvalidHabitError:
+            project = []
+        habits.extend(project)
+    return habits
+
+
+def search_visible_habits(
+    query: str,
+    *,
+    project_root: Path | None = None,
+    include_user: bool = True,
+) -> list[HabitSearchResult]:
+    results = search_habits(query, scope="user") if include_user else []
+    root = project_root.resolve() if project_root is not None else resolve_project_root()
+    if root is not None:
+        try:
+            results.extend(search_habits(query, scope="project", project_root=root))
+        except InvalidHabitError:
+            pass
+    return sorted(
+        results,
+        key=lambda result: (0 if result.habit.scope == "project" else 1, -result.score, result.habit.last_confirmed_at),
+    )
+
+
+def _candidate_habits(
+    scope: Scope | Literal["all"] | None,
+    project_root: Path | None,
+    *,
+    status: HabitStatus | str | None,
+    for_delivery: bool,
+) -> list[Habit]:
+    if scope is None:
+        return list_visible_habits(status=status, project_root=project_root, for_delivery=for_delivery)
+    if scope == "all":
+        return list_visible_habits(status=status, project_root=project_root, for_delivery=for_delivery)
+    return list_habits(status=status, scope=scope, project_root=project_root)
+
+
+def _normalized_statement(value: str) -> str:
+    return " ".join(value.casefold().split())
+
+
+def _active_norm_statements(project_root: Path | None, context: str = "") -> set[str]:
+    root = project_root.resolve() if project_root is not None else resolve_project_root()
+    if root is None:
+        return set()
+    try:
+        from sybermem_core.norms import constitution, scoped_norms
+
+        norms = [*constitution(root), *scoped_norms(root, context)] if context else []
+        return {_normalized_statement(norm["statement"]) for norm in norms}
+    except (ImportError, OSError, ValueError):
+        return set()
+
+
+def _dedupe_habits(habits: list[Habit], project_root: Path | None, context: str = "") -> list[Habit]:
+    """Resolve identical wording: applicable norm > project habit > user habit."""
+    norm_statements = _active_norm_statements(project_root, context)
+    ordered = sorted(habits, key=lambda habit: (0 if habit.scope == "project" else 1, habit.habit_id))
+    seen: set[str] = set()
+    kept: list[Habit] = []
+    for habit in ordered:
+        key = _normalized_statement(habit.statement)
+        if key in norm_statements or key in seen:
+            continue
+        seen.add(key)
+        kept.append(habit)
+    return kept
+
+
+def render_habit_markdown(
+    *,
+    context: str,
+    higher_authority_text: str = "",
+    scope: Scope | Literal["all"] | None = None,
+    project_root: Path | None = None,
+) -> str:
+    habits = _candidate_habits(scope, project_root, status=HabitStatus.ACTIVE, for_delivery=True)
+    selected = _select_injectable(context, higher_authority_text, habits=habits, project_root=project_root)
     if not selected:
         _log_injection([], "no_matching_habits")
         return ""
     _log_injection([habit.habit_id for habit in selected], None)
     lines = ["## User Habit Memory", ""]
     for habit in selected:
-        lines.append(f"- [{habit.habit_id}] {habit.statement}. Source: {habit.source_kind}. Confidence: {habit.confidence.value}.")
+        scope_label = "Project" if habit.scope == "project" else "Global"
+        lines.append(
+            f"- [{habit.habit_id}] ({scope_label}) {habit.statement}. "
+            f"Source: {habit.source_kind}. Confidence: {habit.confidence.value}."
+        )
     return "\n".join(lines) + "\n"
 
 
-def render_habit_reminder_markdown(*, context: str, higher_authority_text: str = "") -> str:
+def render_habit_reminder_markdown(
+    *,
+    context: str,
+    higher_authority_text: str = "",
+    scope: Scope | Literal["all"] | None = None,
+    project_root: Path | None = None,
+) -> str:
     from sybermem_core.habit_diagnostics import evaluate_prompt_habits
 
-    diagnostic = evaluate_prompt_habits(context=context, higher_authority_text=higher_authority_text)
-    habit_by_id = {habit.habit_id: habit for habit in list_habits()}
+    diagnostic = evaluate_prompt_habits(
+        context=context,
+        higher_authority_text=higher_authority_text,
+        scope=scope,
+        project_root=project_root,
+    )
+    habits = _candidate_habits(scope, project_root, status=HabitStatus.ACTIVE, for_delivery=True)
+    habit_by_id = {habit.habit_id: habit for habit in habits}
     selected = [habit_by_id[row["habit_id"]] for row in diagnostic["habits"] if row["decision"] == "selected" and row["habit_id"] in habit_by_id]
+    selected.sort(key=lambda habit: (0 if habit.scope == "project" else 1, habit.habit_id))
     if selected:
         _log_injection([habit.habit_id for habit in selected], None)
         lines = ["## User Habit Reminder", ""]
         for habit in selected:
-            lines.append(f"- [{habit.habit_id}] This user habit may apply: {habit.statement}.")
+            qualifier = "Personal preference for this project only" if habit.scope == "project" else "This user habit"
+            lines.append(f"- [{habit.habit_id}] {qualifier} may apply: {habit.statement}.")
         lines.append("- To manage habit memory, use `/sybermem-habit` or `sybermem habit list`.")
         return "\n".join(lines) + "\n"
 
     if higher_authority_text or not _looks_like_habit_intent(context):
         _log_injection([], "no_matching_habits")
         return ""
+    suggested_scope = _classify_scope(context)
+    if suggested_scope != "project" and not global_habit_delivery_enabled():
+        _log_injection([], "global_habits_disabled")
+        return ""
 
     _log_injection([], "habit_preference_candidate")
+    if suggested_scope == "project":
+        suggestion = (
+            "This looks like a project-specific preference. Confirm whether it is a personal project habit "
+            "or a shared project norm with `/sybermem-habit`."
+        )
+    else:
+        suggestion = (
+            "This looks like a reusable user preference. If you want SyberMem to remember it, "
+            "confirm it with `/sybermem-habit`."
+        )
     return "\n".join(
         [
             "## User Habit Reminder",
             "",
-            "- This looks like a reusable user preference. If you want SyberMem to remember it, confirm it with `/sybermem-habit`.",
+            f"- {suggestion}",
         ]
     ) + "\n"
 
 
-def evaluate_prompt_habits(*, context: str, higher_authority_text: str = "") -> "PromptHabitEvaluation":
+def evaluate_prompt_habits(
+    *,
+    context: str,
+    higher_authority_text: str = "",
+    scope: Scope | Literal["all"] | None = None,
+    project_root: Path | None = None,
+) -> "PromptHabitEvaluation":
     """Compatibility entrypoint for prompt-time habit diagnostics."""
     from sybermem_core.habit_diagnostics import evaluate_prompt_habits as _evaluate_prompt_habits
 
-    return _evaluate_prompt_habits(context=context, higher_authority_text=higher_authority_text)
+    return _evaluate_prompt_habits(
+        context=context,
+        higher_authority_text=higher_authority_text,
+        scope=scope,
+        project_root=project_root,
+    )
 
 
 def _diagnostic_context_summary(context: str) -> str:
@@ -402,13 +633,23 @@ def _diagnostic_context_summary(context: str) -> str:
     return _candidate_summary(context)
 
 
-def _select_injectable(context: str, higher_authority_text: str) -> list[Habit]:
+def _select_injectable(
+    context: str,
+    higher_authority_text: str,
+    *,
+    habits: list[Habit] | None = None,
+    project_root: Path | None = None,
+) -> list[Habit]:
     context_terms = _terms(context)
     authority_terms = _terms(higher_authority_text)
     if authority_terms:
         return []
     candidates = []
-    for habit in list_habits():
+    for habit in _dedupe_habits(
+        habits if habits is not None else list_visible_habits(for_delivery=True),
+        project_root,
+        context,
+    ):
         if habit.confidence is not Confidence.HIGH or habit.injection_policy is InjectionPolicy.MANUAL_ONLY:
             continue
         if habit.review_after and habit.review_after < date.today().isoformat():
@@ -423,16 +664,11 @@ def _select_injectable(context: str, higher_authority_text: str) -> list[Habit]:
         score = _score_habit(habit, context_terms)
         if score > 0:
             candidates.append(HabitSearchResult(habit=habit, score=score))
-    ranked = sorted(candidates, key=lambda result: (-result.score, result.habit.last_confirmed_at, result.habit.habit_id))
+    ranked = sorted(
+        candidates,
+        key=lambda result: (0 if result.habit.scope == "project" else 1, -result.score, result.habit.last_confirmed_at),
+    )
     return [result.habit for result in ranked[:MAX_INJECTED_HABITS]]
-
-
-def _select_remindable(context: str, higher_authority_text: str) -> list[Habit]:
-    from sybermem_core.habit_diagnostics import evaluate_prompt_habits
-
-    diagnostic = evaluate_prompt_habits(context=context, higher_authority_text=higher_authority_text)
-    habit_by_id = {habit.habit_id: habit for habit in list_habits()}
-    return [habit_by_id[row["habit_id"]] for row in diagnostic["habits"] if row["decision"] == "selected" and row["habit_id"] in habit_by_id]
 
 
 def _looks_like_habit_intent(context: str) -> bool:
@@ -443,6 +679,14 @@ def _is_noisy_habit_candidate(context: str) -> bool:
     # First-person / remember phrasing is stronger evidence than generic words
     # such as analyze/debug. A polite confirmation question is still a preference.
     explicit_personal = _EXPLICIT_PERSONAL_PREFERENCE_RE.search(context) is not None
+    if _hint_hit(context, PROJECT_SCOPE_HINTS):
+        # Explicit project preference wording is a candidate. The audience question
+        # (personal workflow vs shared requirement) is asked at confirmation time.
+        return (
+            _AGENT_PROMPT_PREFIX_RE.search(context) is not None
+            or _NOISY_HABIT_DISCUSSION_RE.search(context) is not None
+            or _INFORMATION_SEEKING_OR_COMPLAINT_RE.search(context) is not None
+        )
     if explicit_personal and (_POLITE_PREFERENCE_QUESTION_RE.search(context) or _ANALYSIS_OR_NORM_REQUEST_RE.search(context)):
         return False
     # A first-person cross-project preference that merely MENTIONS project terms
@@ -466,19 +710,38 @@ def _is_noisy_habit_candidate(context: str) -> bool:
     )
 
 
-def _append_status_event(habit_id: str, status: HabitStatus) -> None:
-    ids = {habit.habit_id for habit in list_habits(status=None)}
+def _append_status_event(
+    habit_id: str,
+    status: HabitStatus,
+    *,
+    scope: Scope = "user",
+    project_root: Path | None = None,
+) -> None:
+    home, project_id = _habit_store(scope, project_root)
+    ids = {habit.habit_id for habit in _replay_habits(home, scope=scope, project_id=project_id)}
     if habit_id not in ids:
         raise InvalidHabitError(f"unknown habit id: {habit_id}")
-    _append_event({"event": "status", "habit_id": habit_id, "status": status.value, "created_at": _now()})
+    event: HabitEvent = {
+        "event": "status",
+        "habit_id": habit_id,
+        "scope": scope,
+        "status": status.value,
+        "created_at": _now(),
+    }
+    if project_id:
+        event["project_id"] = project_id
+    try:
+        _append_event(event, home=home)
+    except OSError as exc:
+        raise InvalidHabitError("habit status could not be saved") from exc
 
 
-def _replay_habits() -> list[Habit]:
+def _replay_habits(home: Path, *, scope: Scope = "user", project_id: str = "") -> list[Habit]:
     habits: dict[str, Habit] = {}
-    for event in _read_events():
+    for event in _read_events(home):
         if event.get("event") == "add":
             try:
-                habit = _parse_habit(event)
+                habit = _parse_habit(event, scope=scope, project_id=project_id)
             except (KeyError, InvalidHabitError, AttributeError, TypeError):
                 continue
             if habit.status is not HabitStatus.DELETED:
@@ -486,6 +749,11 @@ def _replay_habits() -> list[Habit]:
         elif event.get("event") == "status":
             habit_id = event.get("habit_id", "")
             if habit_id in habits:
+                event_scope = event.get("scope", "user")
+                if event_scope != habits[habit_id].scope:
+                    continue
+                if event.get("project_id", "") != habits[habit_id].project_id:
+                    continue
                 try:
                     status = _parse_enum(HabitStatus, event.get("status", ""), "status")
                 except InvalidHabitError:
@@ -500,10 +768,19 @@ def _replace_status(habit: Habit, status: HabitStatus) -> Habit:
     return Habit(**data)
 
 
-def _parse_habit(event: HabitEvent) -> Habit:
+def _parse_habit(event: HabitEvent, *, scope: Scope = "user", project_id: str = "") -> Habit:
+    event_scope = event.get("scope", "user")
+    if event_scope != scope:
+        raise InvalidHabitError("habit scope does not match its store")
+    event_project_id = event.get("project_id", "") if isinstance(event.get("project_id", ""), str) else ""
+    if scope == "user" and event_project_id:
+        raise InvalidHabitError("user habit cannot carry project_id")
+    if scope == "project" and (not project_id or event_project_id != project_id):
+        raise InvalidHabitError("project habit project_id does not match its store")
     return Habit(
         habit_id=event["habit_id"],
-        scope="user",
+        scope=scope,
+        project_id=project_id,
         habit_type=_parse_enum(HabitType, event["habit_type"], "habit_type"),
         statement=_single_line(event["statement"]),
         source_kind=event["source_kind"],
@@ -520,7 +797,7 @@ def _parse_habit(event: HabitEvent) -> Habit:
 
 
 def _habit_to_event(habit: Habit, event: str) -> HabitEvent:
-    return {
+    result: HabitEvent = {
         "event": event,
         "habit_id": habit.habit_id,
         "scope": habit.scope,
@@ -538,10 +815,13 @@ def _habit_to_event(habit: Habit, event: str) -> HabitEvent:
         "superseded_by": habit.superseded_by,
         "created_at": _now(),
     }
+    if habit.project_id:
+        result["project_id"] = habit.project_id
+    return result
 
 
-def _read_events() -> list[HabitEvent]:
-    path = user_habit_home() / HABITS_FILE
+def _read_events(home: Path) -> list[HabitEvent]:
+    path = home / HABITS_FILE
     if not path.is_file():
         return []
     events = []
@@ -559,15 +839,15 @@ def _read_events() -> list[HabitEvent]:
     return events
 
 
-def _append_event(event: HabitEvent) -> None:
-    home = user_habit_home()
+def _append_event(event: HabitEvent, *, home: Path | None = None) -> None:
+    home = home or user_habit_home()
     home.mkdir(parents=True, exist_ok=True)
     with (home / HABITS_FILE).open("a", encoding="utf-8") as handle:
         handle.write(json.dumps(event, ensure_ascii=False, sort_keys=True) + "\n")
 
 
-def _write_events(events: list[HabitEvent]) -> None:
-    home = user_habit_home()
+def _write_events(events: list[HabitEvent], *, home: Path | None = None) -> None:
+    home = home or user_habit_home()
     home.mkdir(parents=True, exist_ok=True)
     text = "".join(json.dumps(event, ensure_ascii=False, sort_keys=True) + "\n" for event in events)
     (home / HABITS_FILE).write_text(text, encoding="utf-8")
@@ -688,9 +968,14 @@ def _now() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
 
 
-def _habit_intent_path() -> Path:
-    # One level above user-habits/ so it sits at the SyberMem user home root.
-    return user_habit_home().parent / HABIT_INTENT_FILE
+def _habit_intent_path(scope: Scope = "user", project_root: Path | None = None) -> Path:
+    if scope == "user":
+        # One level above user-habits/ so it sits at the SyberMem user home root.
+        return user_habit_home().parent / HABIT_INTENT_FILE
+    if scope == "project":
+        home, _project_id = _habit_store("project", project_root)
+        return home / HABIT_INTENT_FILE
+    raise InvalidHabitError(f"invalid scope: {scope}")
 
 
 def _classify_habit_type(text: str) -> str:
@@ -715,7 +1000,7 @@ def _hint_hit(text: str, hints: tuple[str, ...]) -> bool:
 
 
 def _classify_scope(text: str) -> str:
-    """Suggest where a candidate preference belongs: user habit vs project record.
+    """Suggest where a candidate preference belongs: user or current-project.
 
     Returns "user", "project", or "ambiguous". This is only a suggestion surfaced
     to the user at confirmation time — the user always decides. When both or neither
@@ -724,15 +1009,29 @@ def _classify_scope(text: str) -> str:
     """
     project = _hint_hit(text, PROJECT_SCOPE_HINTS)
     user = _hint_hit(text, USER_SCOPE_HINTS)
-    # An explicit "this repo / this project" phrase is a strong scope marker and wins
-    # over a bare durability word like "always"/"总是" (which only signals the
-    # preference is standing, not WHERE it belongs). A first-person marker ("my"/"我")
-    # is the one user signal strong enough to keep it ambiguous against a project hint.
     if project:
-        first_person = _hint_hit(text, ("my", "i prefer", "i like", "我", "我的"))
-        return "ambiguous" if first_person else "project"
+        return "project"
     if user:
         return "user"
+    return "ambiguous"
+
+
+_TEAM_RULE_HINT_RE: Final = re.compile(
+    r"(\b(?:everyone|all contributors|team|must|must not|required|required to)\b|"
+    r"团队|所有人|都要|必须|禁止|不得|不得使用|统一要求|统一规定)",
+    re.IGNORECASE,
+)
+
+
+def _classify_destination(text: str, scope: str) -> str:
+    """Suggest a personal habit or a shared norm; confirmation remains authoritative."""
+    if scope != "project":
+        return "habit" if scope == "user" else "ambiguous"
+    personal = _EXPLICIT_PERSONAL_PREFERENCE_RE.search(text) is not None
+    if personal and _TEAM_RULE_HINT_RE.search(text) is None:
+        return "habit"
+    if _TEAM_RULE_HINT_RE.search(text) is not None:
+        return "norm"
     return "ambiguous"
 
 
@@ -748,6 +1047,7 @@ def classify_habit_intent(text: str) -> dict | None:
         return None
     if not _looks_like_habit_intent(text):
         return None
+    suggested_scope = _classify_scope(text)
     return {
         "habit_intent": True,
         "candidate_only": True,
@@ -756,10 +1056,10 @@ def classify_habit_intent(text: str) -> dict | None:
         # Stable id so a specific candidate can be selected/discarded from the list.
         "candidate_id": f"cand-{uuid4().hex[:8]}",
         "habit_type": _classify_habit_type(text),
-        # Suggested routing for the confirm step: "user" (cross-project habit),
-        # "project" (belongs in a /sybermem-record decision/requirement), or
-        # "ambiguous" (ask the user). Never auto-routes; suggestion only.
-        "suggested_scope": _classify_scope(text),
+        # Project scope is still a private personal-habit candidate. The destination
+        # distinguishes a personal workflow from a shared team norm at confirmation.
+        "suggested_scope": suggested_scope,
+        "suggested_destination": _classify_destination(text, suggested_scope),
         # Bounded, blocklist-filtered summary of the user's own words so the confirm step
         # can propose a statement instead of guessing. Already past _BLOCKED_INTENT_RE
         # above (secrets/injection are never classified), and bounded to a short prefix.
@@ -799,14 +1099,14 @@ def _is_expired_candidate(candidate: dict, now: datetime) -> bool:
     return now - created > timedelta(days=HABIT_CANDIDATE_EXPIRY_DAYS)
 
 
-def _read_candidate_list() -> list[dict]:
+def _read_candidate_list(scope: Scope = "user", project_root: Path | None = None) -> list[dict]:
     """Read the candidate list, tolerating the legacy single-object format.
 
     Old installs wrote a single candidate object to .habit-intent.json; new installs write
     {"candidates": [...]}. We accept both so upgrading users keep their pending candidate.
     Expired and malformed entries are pruned on read.
     """
-    path = _habit_intent_path()
+    path = _habit_intent_path(scope, project_root)
     if not path.is_file():
         return []
     try:
@@ -852,8 +1152,11 @@ def _is_known_false_positive_summary(summary: str) -> bool:
     return fp_shaped and not _looks_like_habit_intent(summary)
 
 
-def _write_candidate_list(candidates: list[dict]) -> bool:
-    path = _habit_intent_path()
+def _write_candidate_list(candidates: list[dict], scope: Scope = "user", project_root: Path | None = None) -> bool:
+    try:
+        path = _habit_intent_path(scope, project_root)
+    except InvalidHabitError:
+        return False
     try:
         if not candidates:
             if path.is_file():
@@ -867,21 +1170,36 @@ def _write_candidate_list(candidates: list[dict]) -> bool:
         return False
 
 
-def capture_habit_intent(text: str) -> dict | None:
-    """Append a candidate-only habit intent to the bounded user-level candidate list.
-
-    Writes ~/.sybermem/.habit-intent.json (or SYBERMEM_HOME/.habit-intent.json) as
-    {"candidates": [...]}. Never creates an active habit. Keeps at most MAX_HABIT_CANDIDATES
-    most-recent candidates, dedupes by summary (refreshing the existing one instead of piling
-    up duplicates), and prunes expired entries. Returns the captured candidate metadata, or
-    None when the prompt does not look like a durable preference. Fail-open: a write error
-    yields None rather than raising into the caller's hot path.
-    """
+def capture_habit_intent(
+    text: str,
+    *,
+    scope: Scope | None = "user",
+    project_root: Path | None = None,
+) -> dict | None:
+    """Persist a candidate only when its scope is known and locally approved."""
     metadata = classify_habit_intent(text)
     if metadata is None:
         return None
+    classified_scope = str(metadata.get("suggested_scope", "ambiguous"))
+    target_scope = scope or classified_scope
+    if target_scope not in {"user", "project"}:
+        return None
+    if target_scope == "user" and scope is None and not global_habit_delivery_enabled():
+        return None
+    project_id = ""
+    if target_scope == "project":
+        try:
+            context = _project_context(project_root, bind=False)
+        except InvalidHabitError:
+            if scope == "project":
+                raise
+            return None
+        project_id = context.project_id
+    metadata = {**metadata, "scope": target_scope}
+    if project_id:
+        metadata["project_id"] = project_id
     try:
-        candidates = _read_candidate_list()
+        candidates = _read_candidate_list(target_scope, project_root)
         summary = metadata.get("summary", "")
         # Dedupe by summary: drop an existing candidate with the same summary so a repeated
         # phrase refreshes (moves to newest) rather than accumulating duplicates.
@@ -890,49 +1208,77 @@ def capture_habit_intent(text: str) -> dict | None:
         candidates.append(metadata)
         # Newest-last in storage; keep only the most recent MAX_HABIT_CANDIDATES.
         candidates = candidates[-MAX_HABIT_CANDIDATES:]
-        if not _write_candidate_list(candidates):
+        if not _write_candidate_list(candidates, target_scope, project_root):
             return None
     except OSError:
         return None
     return metadata
 
 
-def list_habit_candidates() -> list[dict]:
+def list_habit_candidates(
+    *,
+    scope: Scope = "user",
+    project_root: Path | None = None,
+) -> list[dict]:
     """Return pending habit candidates, newest first, expired entries pruned."""
-    return list(reversed(_read_candidate_list()))
+    return list(reversed(_read_candidate_list(scope, project_root)))
 
 
-def read_habit_intent() -> dict | None:
+def list_visible_habit_candidates(
+    *,
+    project_root: Path | None = None,
+    for_delivery: bool = False,
+) -> list[dict]:
+    candidates = list_habit_candidates(scope="user") if (not for_delivery or global_habit_delivery_enabled()) else []
+    root = project_root.resolve() if project_root is not None else resolve_project_root()
+    if root is not None:
+        try:
+            candidates.extend(list_habit_candidates(scope="project", project_root=root))
+        except InvalidHabitError:
+            pass
+    return sorted(candidates, key=lambda candidate: str(candidate.get("created_at", "")), reverse=True)
+
+
+def read_habit_intent(*, scope: Scope = "user", project_root: Path | None = None) -> dict | None:
     """Read the most recent pending candidate, or None. Backward-compatible helper.
 
     Retained so existing single-candidate callers (awareness, reminder) keep working after
     the migration to a bounded list. Returns the newest candidate.
     """
-    candidates = list_habit_candidates()
+    candidates = list_habit_candidates(scope=scope, project_root=project_root)
     return candidates[0] if candidates else None
 
 
-def discard_habit_candidate(candidate_id: str) -> bool:
+def discard_habit_candidate(
+    candidate_id: str,
+    *,
+    scope: Scope = "user",
+    project_root: Path | None = None,
+) -> bool:
     """Discard ONE pending candidate by id. Returns True when one was removed."""
     if not candidate_id:
         return False
-    candidates = _read_candidate_list()
+    candidates = _read_candidate_list(scope, project_root)
     remaining = [c for c in candidates if c.get("candidate_id") != candidate_id]
     if len(remaining) == len(candidates):
         return False
-    _write_candidate_list(remaining)
+    _write_candidate_list(remaining, scope, project_root)
     return True
 
 
-def clear_habit_intent() -> bool:
+def clear_habit_intent(*, scope: Scope = "user", project_root: Path | None = None) -> bool:
     """Delete ALL pending candidates (the whole intent file). Returns True if anything existed."""
-    path = _habit_intent_path()
-    existed = bool(_read_candidate_list()) or path.is_file()
-    _write_candidate_list([])
+    path = _habit_intent_path(scope, project_root)
+    existed = bool(_read_candidate_list(scope, project_root)) or path.is_file()
+    _write_candidate_list([], scope, project_root)
     return existed
 
 
-def habit_awareness_summary() -> dict:
+def habit_awareness_summary(
+    *,
+    project_root: Path | None = None,
+    scope: Scope | Literal["all"] | None = None,
+) -> dict:
     """Return a bounded, privacy-safe snapshot of user-habit state for hosts.
 
     Surfaces habit presence in awareness surfaces (startup context, memory
@@ -940,24 +1286,36 @@ def habit_awareness_summary() -> dict:
     type distribution, the most recent confirmation date, and whether a
     candidate intent is pending.
     """
-    active = list_habits(status=HabitStatus.ACTIVE)
+    if scope in {"user", "project"}:
+        active = list_habits(status=HabitStatus.ACTIVE, scope=scope, project_root=project_root)
+        candidates = list_habit_candidates(scope=scope, project_root=project_root)
+    else:
+        active = list_visible_habits(status=HabitStatus.ACTIVE, project_root=project_root, for_delivery=True)
+        candidates = list_visible_habit_candidates(project_root=project_root, for_delivery=True)
     by_type: dict[str, int] = {}
     latest_confirmed = ""
     for habit in active:
         by_type[habit.habit_type.value] = by_type.get(habit.habit_type.value, 0) + 1
         if habit.last_confirmed_at > latest_confirmed:
             latest_confirmed = habit.last_confirmed_at
-    candidates = list_habit_candidates()
     return {
         "active": len(active),
         "by_type": dict(sorted(by_type.items())),
         "latest_confirmed_at": latest_confirmed,
         "pending_intent": len(candidates) > 0,
         "pending_count": len(candidates),
+        "by_scope": {
+            scope: sum(1 for habit in active if habit.scope == scope)
+            for scope in ("user", "project")
+        },
     }
 
 
-def pending_habit_reminder() -> dict | None:
+def pending_habit_reminder(
+    *,
+    project_root: Path | None = None,
+    scope: Scope | Literal["all"] | None = None,
+) -> dict | None:
     """Return a bounded, privacy-safe pending-candidate reminder, or None.
 
     A passively captured candidate (`.habit-intent.json`) is NOT an active habit and
@@ -973,22 +1331,28 @@ def pending_habit_reminder() -> dict | None:
     Only exposes the bounded candidate summary, never the raw prompt. None when nothing is
     pending.
     """
-    candidates = list_habit_candidates()
+    if scope in {"user", "project"}:
+        candidates = list_habit_candidates(scope=scope, project_root=project_root)
+    else:
+        candidates = list_visible_habit_candidates(project_root=project_root, for_delivery=True)
     if not candidates:
         return None
     newest = candidates[0]
     count = len(candidates)
-    scope = str(newest.get("suggested_scope", "") or "").strip()
+    scope = str(newest.get("scope") or newest.get("suggested_scope") or "").strip()
+    destination = str(newest.get("suggested_destination", "") or "").strip()
     created_at = str(newest.get("created_at", "") or "").strip()
     summary = str(newest.get("summary", "") or "").strip()
     quoted = f' ("{summary}")' if summary else ""
     plural = "s" if count > 1 else ""
     lead = f"SyberMem has {count} habit candidate{plural} awaiting confirmation" if count > 1 else "SyberMem captured a reusable preference"
-    if scope == "project" and count == 1:
+    if scope == "project" and destination == "norm" and count == 1:
         message = (
-            f"{lead}{quoted}. Confirm it as a decision/requirement with /sybermem-record, "
-            "or as a personal habit with /sybermem-habit."
+            f"{lead}{quoted}. Confirm whether this is a shared project norm via /sybermem-record "
+            "or a personal project habit via /sybermem-habit."
         )
+    elif scope == "project" and count == 1:
+        message = f"{lead}{quoted}. Confirm it as a personal project habit with /sybermem-habit."
     elif scope == "user" and count == 1:
         message = f"{lead}{quoted}. Confirm it with /sybermem-habit so it can be injected in future sessions."
     else:

@@ -166,6 +166,10 @@ class Injection:
         self.habit_count = 0
         self.habit_ids: list[str] = []
         self.habit_chars = 0
+        self.user_habit_items = 0
+        self.user_habit_chars = 0
+        self.project_habit_items = 0
+        self.project_habit_chars = 0
         self.norm_count = 0
         self.norm_ids: list[str] = []
         self.norm_chars = 0
@@ -207,6 +211,21 @@ def _collect_injection(prompt: str) -> Injection:
         inj.habit_ids = re.findall(r"^- \[(habit-[a-z0-9-]+)\]", habit, re.MULTILINE)
         inj.habit_count = len(inj.habit_ids) or 1
         inj.habit_chars = len(inj.sections[-1])
+        habit_lines = [line for line in inj.sections[-1].splitlines() if line.startswith("- [habit-")]
+        project_lines = [line for line in habit_lines if "Personal preference for this project only" in line]
+        user_lines = [line for line in habit_lines if line not in project_lines]
+        inj.project_habit_items = len(project_lines)
+        inj.user_habit_items = len(user_lines)
+        inj.project_habit_chars = (
+            inj.habit_chars
+            if len(user_lines) == 0 and project_lines
+            else sum(len(line) + 1 for line in project_lines)
+        )
+        inj.user_habit_chars = (
+            inj.habit_chars
+            if len(project_lines) == 0 and user_lines
+            else sum(len(line) + 1 for line in user_lines)
+        )
     norms = payload.get("norms", [])
     if isinstance(norms, list):
         lines = [NORMS_HEADING]
@@ -264,6 +283,10 @@ def _journal(root_str: str, session_id: str, inj: Injection) -> None:
             recall_chars=inj.recall_chars,
             habit_items=inj.habit_count,
             habit_chars=inj.habit_chars,
+            user_habit_items=inj.user_habit_items,
+            user_habit_chars=inj.user_habit_chars,
+            project_habit_items=inj.project_habit_items,
+            project_habit_chars=inj.project_habit_chars,
             norm_items=inj.norm_count,
             norm_chars=inj.norm_chars,
             injected_ids=inj.injected_ids,

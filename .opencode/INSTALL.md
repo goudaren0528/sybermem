@@ -41,10 +41,11 @@ lifecycle-hook and prompt-time recall behavior:
   context actually reaches the model: a `⭐` recall toast for injected recall hints and
   a distinct `🧠` toast for applied user habits, so an applied habit is as perceptible
   as recall instead of being merged into one notice. `chat.message` shows a scope-aware
-  `💡` toast when a prompt looks like a reusable preference — routing to `/sybermem-habit`
-  for a cross-project habit, to `/sybermem-record` for a project-specific convention, or
-  deferring the user-vs-project question to the confirm step when ambiguous — turning an
-  otherwise silently-dropped signal into a discoverable action.
+  `💡` toast when a prompt looks like a reusable preference. Core suggests `user` or
+  `project` scope plus a `habit` or `norm` destination; confirmation decides whether
+  project-scoped wording is a personal project habit (`--scope project`, stored only
+  in the user-local project partition) or a shared `norm` (`/sybermem-record`).
+  Ambiguous scope and unapproved checkout metadata do not create a candidate file.
   Both toasts are cooldown-throttled (~30s per type) and fail open, so they never
   block or spam the prompt flow.
 - `session.idle` classifies changed files into a record nudge, a digest nudge, or
@@ -94,7 +95,7 @@ This means:
   `experimental.chat.system.transform`, surfacing `⭐`/`💡` markers on qualifying prompts
 - prompt-time User Habit Memory reminders are automatic through the same transform path, but stay bounded and conservative
 - prompt-time record-intent metadata and recall debug metadata are automatic through `chat.message`, bounded, and prompt-free
-- User Habit Memory is still manual through `/sybermem-habit`, `sybermem habit remind`, and `sybermem context habit`, plus compaction carry-forward through `sybermem habit inject`
+- Personal habit management is still explicit through `/sybermem-habit`, `sybermem habit remind --scope all`, and `sybermem context habit`; project-scoped habits require a bound checkout and are selected only for that stable `project_id`. Compaction carry-forward uses the same Core scope/authority filters through `sybermem habit inject`.
 - there is no hidden auto-resume
 - the plugin does not create a second memory store
 

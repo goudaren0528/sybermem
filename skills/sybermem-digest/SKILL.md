@@ -114,7 +114,9 @@ Also do your own semantic look-back for constraints the token detector may have 
 
 If a recurring binding rule stands out, offer (once, batched) to capture it — never auto-write:
 
-- Personal / cross-project preference → offer a **user habit** (`/sybermem-habit`).
+- Cross-project personal preference → offer a **user habit** (`habit add --scope user`).
+- Project-scoped personal engineering habit → offer `habit add --scope project`; keep it user-local and bound to this project.
+- Shared project obligation → confirm and record a `norm`; do not promote a personal habit automatically.
 - Recurring binding project rule → offer to **crystallize a `norm`** via `/sybermem-record`
   (see that skill's "Crystallizing a project norm"), citing the nomination `evidence`.
 - Ordinary non-binding convention → an ordinary `decision`/`requirement` record is enough.

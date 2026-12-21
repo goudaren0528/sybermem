@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+## 0.20.0 - 2026-12-21
+
+### Added
+- Added project-scoped personal engineering habits stored outside Git under the stable `project_id`, with explicit local checkout binding, linked-worktree reuse and optional project-only delivery.
+- Added scoped habit management, candidate routing, `habit bind`, `habit config`, and scoped memory-usage metrics across OpenCode, Codex and Claude hosts.
+
+### Changed
+- Habit reminders now resolve duplicate wording as norm, then project habit, then global user habit; diagnostics explain scope and suppression decisions.
+- Engineering `resume`, `next-step` and `portfolio` outputs now state their repository-evidence boundary while retaining compatible legacy fields.
+
 ## 0.19.0 - 2026-12-21
 
 ### Added

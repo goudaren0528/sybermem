@@ -127,7 +127,7 @@ $sybermem-record
 `sybermem context prompt` emits a copy/paste-safe manual context brief from the
 current project's SyberMem records. `sybermem context session --format markdown`
 is useful at the start of a Codex session, and `sybermem context habit --context
-planning --format markdown` can surface user habits explicitly. The managed hooks
+planning --format markdown` can surface global and approved project-personal habits explicitly. The managed hooks
 use `context session` and `context hook`, fail open, and do not install or require
 `.codex/config.toml`.
 
@@ -247,7 +247,11 @@ For an installed user environment, verify both layers:
 
 `SessionStart` uses `sybermem context session --format markdown`.
 `UserPromptSubmit` sends JSON on stdin to `sybermem context hook` once per prompt.
-The response contains high-signal records, applicable habits and scoped norms.
+The response contains high-signal records, applicable global or project-personal
+habits and scoped norms. Project-personal habits remain user-local, require an
+approved checkout and are selected only for the current stable `project_id`; an
+applicable norm suppresses identical habit wording. `habit list --scope all` and
+`habit bind` are the explicit management routes.
 Only nonempty sections reach `additionalContext`; raw queries are not echoed.
 The optional `systemMessage` count is separate from assistant replies.
 It also captures explicit record intent into `.sybermem/.record-intent.json` using
